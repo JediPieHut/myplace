@@ -14,6 +14,9 @@ def main(root):
     for key in list(os.environ):
         if key.startswith('MYPLACE_') and key != 'MYPLACE_DATA_DIR':
             del os.environ[key]
+    home = Path(os.environ['HERMES_HOME'])
+    home.mkdir()
+    (home / 'config.yaml').write_text('model: example\n')
     from fastapi.testclient import TestClient
     from myplace.app import app, asset_root
 
@@ -21,6 +24,13 @@ def main(root):
     url = 'http://127.0.0.1:8000'
     with TestClient(app, base_url=url, headers={'Origin': url}) as client:
         assert client.get('/').status_code == 200
+        assert (asset_root() / 'skills/myplace-tools/SKILL.md').is_file()
+        assert (asset_root() / 'examples/camera-prices/build_snapshot.py').is_file()
+        assert client.get('/api/hermes/status').json()['detected']
+        import hashlib
+        for entry in client.get('/api/extensions/community').json()['entries']:
+            data = client.get(entry['path'])
+            assert data.status_code == 200 and hashlib.sha256(data.content).hexdigest() == entry['sha256']
         tabs = client.get('/api/tabs').json()['tabs']
         assert len(tabs) == 10 and not any(tab['installed'] for tab in tabs)
         for tab in tabs:
@@ -32,6 +42,15 @@ def main(root):
         for action in ('install', 'enable'):
             assert client.post('/api/tabs/system/' + action).status_code == 200
         assert client.get('/api/system').json()['platform'] == platform.system()
+        for action in ('install', 'enable'):
+            assert client.post('/api/tabs/agents/' + action).status_code == 200
+        assert client.get('/api/hermes/overview').status_code == 409
+        assert client.put('/api/setup', json={'completed': True, 'hermes_opt_in': 1}).status_code == 422
+        assert client.put('/api/setup', json={'completed': True, 'hermes_opt_in': True}).status_code == 200
+        status = client.get('/api/hermes/overview').json()
+        assert status['status'] == 'connected' and status['processes']['status'] == 'ok'
+        assert client.put('/api/setup', json={'completed': True, 'hermes_opt_in': False}).status_code == 200
+        assert client.get('/api/hermes/overview').status_code == 409
         print('Installed wheel:', platform.system(), len(tabs), 'tabs, source archives and System OK')
 
 

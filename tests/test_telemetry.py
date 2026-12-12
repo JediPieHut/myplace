@@ -115,6 +115,7 @@ class TelemetryTests(unittest.TestCase):
         with patch('myplace.telemetry.platform.system', return_value='Linux'), \
              patch('myplace.telemetry.psutil') as ps, patch('myplace.telemetry._processes', side_effect=(before, after)), \
              patch('myplace.telemetry.time.monotonic', side_effect=(10, 10, 11, 11)), \
+             patch('myplace.telemetry.os.getuid', return_value=1000, create=True), \
              patch('myplace.telemetry.shutil.which', return_value='/usr/bin/systemctl'), \
              patch('myplace.telemetry.subprocess.run') as run:
             ps.cpu_count.return_value = 4

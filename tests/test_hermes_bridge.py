@@ -105,7 +105,7 @@ mcp_servers:
                  'next_run_at': 'private-bad-date'},
                 {'schedule': {'kind': 'cron', 'expr': 'private expr 0 * *'}},
             ]}), encoding='utf-8')
-            found = resolve_active(discover({}, home=home))
+            found = resolve_active(discover({}, home=home, system='Linux'))
             self.assertEqual(found.active.name, 'desk')
             result = inventory(found)
             self.assertEqual(result['agents']['items'], [
@@ -134,7 +134,7 @@ mcp_servers:
             (root / 'cron').mkdir(parents=True)
             (root / 'config.yaml').write_text('toolsets: [', encoding='utf-8')
             (root / 'cron' / 'jobs.json').write_text('{bad json', encoding='utf-8')
-            result = inventory(discover({}, home=Path(tmp)))
+            result = inventory(discover({}, home=Path(tmp), system='Linux'))
             self.assertEqual(result['agents']['status'], 'ok')
             self.assertEqual(result['tools'], {'status': 'unavailable', 'items': []})
             self.assertEqual(result['cron'], {'status': 'unavailable', 'items': []})

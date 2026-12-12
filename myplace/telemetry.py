@@ -172,7 +172,7 @@ def collect_system(state_path):
 
     def disk_usage(path):
         try:
-            return _fields(psutil.disk_usage(path), 'total', 'used', 'free', 'percent')
+            return _fields(psutil.disk_usage(str(path)), 'total', 'used', 'free', 'percent')
         except OSError:
             return None
 

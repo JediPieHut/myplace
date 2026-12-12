@@ -419,7 +419,7 @@ class CoreTests(unittest.TestCase):
         metrics = response.json()
         self.assertEqual(metrics['cpu']['count'], psutil.cpu_count())
         self.assertEqual(metrics['memory']['total'], psutil.virtual_memory().total)
-        self.assertEqual(metrics['disk']['total'], psutil.disk_usage(self.root).total)
+        self.assertEqual(metrics['disk']['total'], psutil.disk_usage(str(self.root)).total)
         self.assertEqual(len(metrics['load']), 3)
         self.assertGreater(metrics['uptime_seconds'], 0)
         self.assertEqual(metrics['platform'], platform.system())

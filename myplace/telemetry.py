@@ -234,7 +234,10 @@ def _read_db(location):
     path = Path(location).expanduser().absolute()
     if not path.is_file():
         raise OSError('Not a regular telemetry database')
-    with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, timeout=0.25)) as db:
+    uri = path.as_uri()
+    if uri.startswith('file://') and not uri.startswith('file:///'):
+        uri = 'file:////' + uri[len('file://'):]
+    with closing(sqlite3.connect(uri + '?mode=ro', uri=True, timeout=0.25)) as db:
         db.row_factory = sqlite3.Row
         db.execute('PRAGMA trusted_schema = OFF')
         db.execute('PRAGMA query_only = ON')

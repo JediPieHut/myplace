@@ -1,6 +1,6 @@
 # Build and share a MyPlace tool
 
-A tool is a dashboard tab fed by your own Hermes or another local program. MyPlace renders a title, metrics, rows and alerts. It stores the latest snapshot on this machine. A package contains the layout and setup notes, not snapshots or executable files. MyPlace does not call Hermes, gather data or schedule updates.
+A tool is a dashboard tab fed by your own Hermes or another local program. MyPlace renders a title, metrics, rows and alerts. It stores the latest snapshot on this machine. A package contains the layout and setup notes, not snapshots or executable files. The tool tab does not run the producer or schedule it. Ask Hermes to set up recurring updates separately.
 
 ## Install the Hermes skill
 

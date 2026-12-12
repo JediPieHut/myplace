@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 
 class HermesBridgeTests(unittest.TestCase):
-    def test_metadata_only_discovery_lists_active_and_default_profile(self):
+    def test_metadata_only_discovery_respects_pinned_profile(self):
         from myplace.hermes_bridge import discover, status
 
         with TemporaryDirectory() as tmp:
@@ -22,12 +22,30 @@ class HermesBridgeTests(unittest.TestCase):
                 found = discover({'HERMES_HOME': str(selected)}, home=home)
                 self.assertEqual(status(found), {
                     'detected': True, 'enabled': False, 'opted_in': False, 'status': 'detected',
-                    'profile_count': 2, 'cli_available': False,
+                    'profile_count': 1, 'cli_available': False,
                 })
                 self.assertEqual(status(found, enabled=True, opted_in=True)['status'], 'connected')
             self.assertEqual(found.active.name, 'research')
             self.assertNotIn('private-home', json.dumps(status(found)))
             self.assertNotIn('research', json.dumps(status(found)))
+
+    def test_linked_profiles_and_sibling_metadata_are_not_disclosed(self):
+        from _filesystem_links import directory_link
+        from myplace.hermes_bridge import discover, inventory
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / '.hermes'
+            work = root / 'profiles' / 'work'
+            sibling = work.parent / 'private'
+            for path in (work, sibling):
+                path.mkdir(parents=True)
+                (path / 'config.yaml').write_text('mcp_servers: {' + path.name + ': {}}')
+            selected = discover({'HERMES_HOME': str(work)})
+            self.assertNotIn('private', json.dumps(inventory(selected)))
+            target = root.parent / 'outside'
+            work.parent.rename(target)
+            directory_link(root / 'profiles', target)
+            self.assertFalse(discover({'HERMES_HOME': str(work)}).profiles)
+            self.assertFalse(discover({}, home=root.parent, system='Linux').profiles)
 
     def test_explicit_overrides_never_fall_back_to_another_home(self):
         from myplace.hermes_bridge import discover, status

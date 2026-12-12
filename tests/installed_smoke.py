@@ -27,6 +27,17 @@ def main(root):
         assert (asset_root() / 'skills/myplace-tools/SKILL.md').is_file()
         assert (asset_root() / 'examples/camera-prices/build_snapshot.py').is_file()
         assert client.get('/api/hermes/status').json()['detected']
+        import subprocess
+        import sys
+        import json
+        package = json.loads((asset_root() / 'packages/camera-prices.tool.json').read_bytes())
+        package['definition']['title'] = '日本語 Café'
+        fixture = root / 'unicode.tool.json'
+        fixture.write_text(json.dumps(package), encoding='utf-8')
+        for action in (['install', str(fixture)], ['export', 'camera-prices']):
+            raw = subprocess.check_output([sys.executable, '-m', 'myplace.tools', *action], cwd=root,
+                                          env=os.environ | {'PYTHONIOENCODING': 'cp1252', 'PYTHONPATH': ''})
+            assert '日本語 Café' in str(json.loads(raw.decode('utf-8')))
         import hashlib
         for entry in client.get('/api/extensions/community').json()['entries']:
             data = client.get(entry['path'])

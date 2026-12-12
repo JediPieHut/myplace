@@ -9,6 +9,9 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import stat
+
+from ._local_files import local_path
 
 import yaml
 
@@ -39,9 +42,19 @@ class Installation:
     pinned: bool
 
 
+def _linked(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    return stat.S_ISLNK(info.st_mode) or bool(getattr(info, 'st_file_attributes', 0) & 0x400)
+
+
 def _exists(path):
     try:
-        return path.is_file()
+        return not _linked(path) and path.is_file()
     except (OSError, ValueError):
         return False
 
@@ -53,15 +66,17 @@ def _identity(path):
 def _path(value, home):
     try:
         path = home / value[2:] if value.startswith(('~/', '~\\')) else Path(value).expanduser()
-        return path.resolve()
+        return local_path(path)
     except (OSError, ValueError, RuntimeError):
         return None
 
 
 def _children(path):
     """Bound directory enumeration and skip symlinked children."""
+    if _linked(path):
+        return []
     with os.scandir(path) as entries:
-        return sorted((entry for entry in islice(entries, _SCAN_LIMIT) if not entry.is_symlink()),
+        return sorted((entry for entry in islice(entries, _SCAN_LIMIT) if not _linked(Path(entry.path))),
                       key=lambda entry: entry.name)
 
 
@@ -90,6 +105,17 @@ def discover(env=None, *, home=None, system=None):
 
     nested = current.parent.name == 'profiles' and bool(_NAME.fullmatch(current.name))
     root = current.parent.parent if nested else current
+    if _linked(root) or (nested and (_linked(current.parent) or _linked(current))):
+        return Installation((), None, cli, has_state, None, True)
+    if selected or override:
+        # An explicit profile is an access boundary, not just a UI preference.
+        name = selected or (current.name if nested else 'default')
+        target = root if name == 'default' else root / 'profiles' / name
+        valid = (_NAME.fullmatch(name) and (not nested or current.name == name)
+                 and (name == 'default' or not _linked(target.parent))
+                 and not _linked(target) and _identity(target))
+        active = Profile(name, target, source) if valid else None
+        return Installation((active,) if active else (), active, cli, has_state, root, True)
     profiles = []
     if _identity(root):
         profiles.append(Profile('default', root, source))
@@ -103,14 +129,7 @@ def discover(env=None, *, home=None, system=None):
                     profiles.append(Profile(entry.name, path, source))
     except OSError:
         pass
-    if nested and not any(p.home == current for p in profiles) and _identity(current):
-        profiles.append(Profile(current.name, current, source))
-    if selected or nested:
-        name = selected or current.name
-        active = next((p for p in profiles if p.name == name), None)
-    else:
-        active = next(iter(profiles), None)
-    return Installation(tuple(profiles), active, cli, has_state, root, bool(override or selected))
+    return Installation(tuple(profiles), next(iter(profiles), None), cli, has_state, root, False)
 
 
 def status(installation, *, enabled=False, opted_in=False):
@@ -123,7 +142,7 @@ def status(installation, *, enabled=False, opted_in=False):
 
 def _read(path, limit):
     # Do not follow symlinked data files or read special files such as FIFOs.
-    if path.is_symlink() or not path.is_file():
+    if _linked(path) or not path.is_file():
         return _MISSING
     with path.open('rb') as handle:
         payload = handle.read(limit + 1)
@@ -146,7 +165,7 @@ def resolve_active(installation):
 
 def _skills(profile):
     root = profile.home / 'skills'
-    if root.is_symlink():
+    if _linked(root):
         return []
     pending = [(root, 0)]
     names = set()
@@ -222,7 +241,7 @@ def _cron_expr(expr):
 
 def _cron(profile):
     root = profile.home / 'cron'
-    if root.is_symlink():
+    if _linked(root):
         return None
     text = _read(root / 'jobs.json', _FILE_BYTES)
     if text is _MISSING:

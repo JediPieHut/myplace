@@ -8,6 +8,10 @@ Disk usage covers the filesystems reported by psutil's non-pseudo mount list, pl
 
 ## Agents setup
 
+Select **Connect Hermes** in setup or Marketplace. Until you opt in, MyPlace checks for installation markers but does not open your session history. Disconnect in Marketplace to stop local activity reads. The process list covers recognisable Hermes processes on the host, not just one profile.
+
+With automatic discovery, the inventory can include other profiles under your Hermes home. It shows names of skills, configured tools and MCP servers, plus schedules and their state. The usage report follows the selected profile. Set `MYPLACE_HERMES_PROFILE` to limit the inventory to a named profile. An explicit home also limits discovery to that profile. On Windows, the default search starts at `%LOCALAPPDATA%\hermes`. On macOS and Linux it starts at `~/.hermes`.
+
 Run MyPlace as the same user as Hermes. For a specific profile, start it with that profile’s `HERMES_HOME`. Use the following overrides for a nonstandard database location or additional balance sources. Keep credentials and snapshots outside the checkout.
 
 | Variable | Source |

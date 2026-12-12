@@ -307,7 +307,7 @@ def main(argv=None):
         if output := getattr(args, 'output', None):
             with output.open('x', encoding='utf-8', newline='\n') as handle:
                 handle.write(body + '\n')
-        print(body)
+        print(json.dumps(result, ensure_ascii=True, allow_nan=False, separators=(',', ':')))
     except (ValueError, OSError, sqlite3.Error) as exc:
         parser.exit(1, f'myplace.tools: {exc}\n')
 

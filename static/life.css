@@ -1,0 +1,63 @@
+.ml-life { --ml-gap: .9rem; min-width: 0; overflow-wrap: anywhere; }
+.ml-stack { display: grid; gap: var(--ml-gap, .9rem); min-width: 0; }
+.ml-stack > .button { justify-self: start; }
+.ml-life h2, .ml-life h3, .ml-life h4, .ml-life p { margin: 0; }
+.ml-life h2 { font-size: 1.07rem; }
+.ml-life h3 { font-size: 1.14rem; }
+.ml-life h4 { font-size: 1rem; }
+.ml-note, .ml-status { color: var(--muted); font-size: .9rem; }
+.ml-status:empty { display: none; }
+.ml-status { padding: .6rem .8rem; border-inline-start: 3px solid var(--accent); background: var(--panel); }
+.ml-panel, .ml-stat, .ml-recipe {
+  min-width: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface);
+}
+.ml-panel { display: grid; gap: .75rem; padding: 1rem; }
+.ml-panel hr { width: 100%; margin: .9rem 0; border: 0; border-top: 1px solid var(--line); }
+.ml-disclosure { display: block; }
+.ml-disclosure[open] > * + * { margin-top: .75rem; }
+.ml-life summary { cursor: pointer; color: var(--accent); font-weight: 650; }
+.ml-stats {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .75rem; margin: 0;
+}
+.ml-stat { display: flex; flex-direction: column-reverse; gap: .3rem; padding: .95rem; }
+.ml-stat dt { color: var(--muted); font-size: .87rem; }
+.ml-stat dd { margin: 0; font-size: 1.55rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ml-milestones, .ml-places { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; margin: 0; }
+.ml-milestones li { padding: .4rem .65rem; border: 1px solid var(--line-2); border-radius: .65rem; color: var(--ok); }
+.ml-bars { display: grid; gap: .65rem; list-style: none; padding: .2rem; margin: 0; max-height: 28rem; overflow: auto; }
+.ml-barline { display: flex; justify-content: space-between; gap: .75rem; margin-bottom: .28rem; }
+.ml-track { height: .4rem; background: var(--panel-2); border-radius: 2rem; }
+.ml-track span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.ml-form { display: grid; gap: .75rem; justify-items: start; }
+.ml-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem; }
+.ml-toolbar .ml-field { flex: 1 1 15rem; width: auto; }
+.ml-field { display: grid; gap: .35rem; min-width: 0; width: min(100%, 42rem); color: var(--text); font-size: .9rem; }
+.ml-field input, .ml-field textarea {
+  display: block; width: 100%; min-width: 0; min-height: 2.45rem; padding: .5rem .65rem; background: var(--field);
+  color: var(--text); border: 1px solid var(--line-2); border-radius: var(--r-sm);
+}
+.ml-field input[type='file'] { max-width: 100%; }
+.ml-field textarea { resize: vertical; }
+.ml-origin {
+  width: min(100%, 42rem); min-width: 0; display: grid; grid-template-columns: 2fr 1fr 1fr; gap: .55rem;
+  padding: .7rem; margin: 0; border: 1px solid var(--line); border-radius: var(--r-sm);
+}
+.ml-origin legend { padding-inline: .4rem; color: var(--muted); }
+.ml-map { width: 100%; max-height: 26rem; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel); }
+.ml-grid { fill: none; stroke: var(--line-2); opacity: .44; }
+.ml-land { fill: var(--panel-2); stroke: var(--line-2); stroke-width: .8; }
+.ml-pin { fill: var(--accent); stroke: var(--panel); stroke-width: 2; cursor: pointer; }
+.ml-pin-active { fill: var(--warn); }
+.ml-places { max-height: 10rem; overflow: auto; padding: .25rem; }
+.ml-places .button[aria-pressed='true'] { border-color: var(--accent); }
+.ml-gallery { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); align-items: start; }
+.ml-recipe img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--panel-2); border-radius: var(--r) var(--r) 0 0; }
+.ml-recipe-body { padding: .9rem; display: grid; gap: .55rem; }
+.ml-recipe-body details[open] > * + * { margin-top: .7rem; }
+.ml-step-list { padding-inline-start: 1.25rem; margin: 0; }
+.ml-step-list li { white-space: pre-line; margin-block: .25rem; }
+.ml-pre { white-space: pre-wrap; }
+@media (max-width: 560px) {
+  .ml-origin { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ml-origin .ml-field:first-of-type { grid-column: 1 / -1; }
+}

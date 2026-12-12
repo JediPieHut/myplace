@@ -1,0 +1,8 @@
+{
+  "id": "system",
+  "name": "System",
+  "version": "1.0.0",
+  "description": "CPU, memory, disk and uptime on this machine.",
+  "kind": "system",
+  "api": 1
+}

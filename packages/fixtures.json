@@ -1,0 +1,486 @@
+{
+  "agents": {
+    "responses": {
+      "/api/agents": {
+        "allowances": {
+          "anthropic": {
+            "status": "not_configured",
+            "windows": []
+          },
+          "codex": {
+            "status": "ok",
+            "windows": [
+              {
+                "name": "Example allowance",
+                "used_percent": 18,
+                "window_minutes": 300
+              }
+            ]
+          }
+        },
+        "credits": {
+          "openrouter": {
+            "status": "not_configured"
+          }
+        },
+        "sampled_at": 1746100800,
+        "usage": {
+          "days": 30,
+          "models": [
+            {
+              "actual_cost_usd": null,
+              "cache_read_tokens": 25,
+              "cache_write_tokens": 0,
+              "estimated_cost_usd": 0.01,
+              "input_tokens": 600,
+              "model": "Example model",
+              "output_tokens": 240,
+              "reasoning_tokens": 30,
+              "sessions": 1
+            }
+          ],
+          "projects": [
+            {
+              "actual_cost_usd": null,
+              "cache_read_tokens": 25,
+              "cache_write_tokens": 0,
+              "estimated_cost_usd": 0.01,
+              "input_tokens": 600,
+              "output_tokens": 240,
+              "project": "Example project",
+              "reasoning_tokens": 30,
+              "sessions": 1
+            }
+          ],
+          "sessions": [
+            {
+              "actual_cost_usd": null,
+              "cache_read_tokens": 25,
+              "cache_write_tokens": 0,
+              "estimated_cost_usd": 0.01,
+              "input_tokens": 600,
+              "models": [
+                "Example model"
+              ],
+              "output_tokens": 240,
+              "project": "Example project",
+              "reasoning_tokens": 30,
+              "session": "example-1",
+              "sessions": 1,
+              "started_at": 1746100800
+            }
+          ],
+          "status": "ok",
+          "totals": {
+            "actual_cost_usd": null,
+            "cache_read_tokens": 25,
+            "cache_write_tokens": 0,
+            "estimated_cost_usd": 0.01,
+            "input_tokens": 600,
+            "output_tokens": 240,
+            "reasoning_tokens": 30,
+            "sessions": 1
+          }
+        }
+      }
+    }
+  },
+  "budget": {
+    "storage": {
+      "paycycle": {
+        "schedules": [
+          {
+            "anchor": "2025-05-01",
+            "bills": [],
+            "cadence": "monthly",
+            "categories": [
+              {
+                "id": "food",
+                "kind": "expense",
+                "name": "Food",
+                "plan": 25000
+              }
+            ],
+            "currency": "EUR",
+            "day": 1,
+            "id": "example",
+            "income": 210000,
+            "name": "Example schedule",
+            "reserve": 30000,
+            "rows": [
+              {
+                "category": "food",
+                "date": "2025-05-01",
+                "id": "shop",
+                "kind": "expense",
+                "name": "Example market",
+                "net": -3500
+              }
+            ],
+            "rules": []
+          }
+        ],
+        "version": 1
+      }
+    }
+  },
+  "games": {
+    "storage": {
+      "games": [
+        {
+          "earned": 2,
+          "hours": 4,
+          "id": "example",
+          "pinned": true,
+          "platform": "Example console",
+          "status": "Playing",
+          "title": "Cloud Garden",
+          "total": 12
+        }
+      ]
+    }
+  },
+  "ideas": {
+    "responses": {
+      "/api/library/ideas": {
+        "available_kinds": [
+          "ideas"
+        ],
+        "has_more": false,
+        "items": [
+          {
+            "created_at": "2025-05-01T12:00:00Z",
+            "format": "idea",
+            "id": "11111111111111111111111111111111",
+            "kind": "ideas",
+            "summary": "A fictional library entry for the offline preview.",
+            "tags": [
+              "garden"
+            ],
+            "title": "A shared seed shelf",
+            "updated_at": "2025-05-01T12:00:00Z"
+          }
+        ]
+      },
+      "/api/library/ideas/11111111111111111111111111111111": {
+        "available_kinds": [
+          "ideas"
+        ],
+        "backlinks": [],
+        "created_at": "2025-05-01T12:00:00Z",
+        "format": "idea",
+        "id": "11111111111111111111111111111111",
+        "kind": "ideas",
+        "links": [],
+        "markdown": "## Example notes\n\nKeep seeds cool and dry.",
+        "summary": "A fictional library entry for the offline preview.",
+        "tags": [
+          "garden"
+        ],
+        "title": "A shared seed shelf",
+        "updated_at": "2025-05-01T12:00:00Z"
+      }
+    }
+  },
+  "listings": {
+    "responses": {
+      "/api/listings": {
+        "sources": {
+          "ebay": false,
+          "ebay_markets": {
+            "DE": "EUR"
+          },
+          "feed": true
+        },
+        "watches": [
+          {
+            "alerts": [],
+            "alerts_enabled": true,
+            "budget": 85,
+            "comparisons": {
+              "used": {
+                "count": 1,
+                "median": null
+              }
+            },
+            "condition": "used",
+            "country": "DE",
+            "currency": "EUR",
+            "enabled": true,
+            "exclude": "",
+            "id": "11111111111111111111111111111111",
+            "last_checked": 1746100800,
+            "location": "",
+            "name": "Example film camera",
+            "next_refresh": null,
+            "notes": "Fictional comparison only.",
+            "offers": [
+              {
+                "condition": "used",
+                "country": "DE",
+                "currency": "EUR",
+                "deal": "within_budget",
+                "history": [],
+                "id": "offer-1",
+                "location": "Example town",
+                "peer_count": 0,
+                "peer_median": null,
+                "pickup": false,
+                "price": 65,
+                "shipping": 5,
+                "title": "Example film camera kit",
+                "total": 70,
+                "url": ""
+              }
+            ],
+            "pickup_only": false,
+            "query": "film camera",
+            "source": "feed",
+            "status": "ok"
+          }
+        ]
+      }
+    }
+  },
+  "media": {
+    "responses": {
+      "/api/media": {
+        "services": {
+          "plex": {
+            "can_add": false,
+            "status": "configured"
+          },
+          "qbittorrent": {
+            "can_add": false,
+            "status": "configured"
+          },
+          "radarr": {
+            "can_add": false,
+            "status": "configured"
+          },
+          "sonarr": {
+            "can_add": false,
+            "status": "configured"
+          }
+        }
+      },
+      "/api/media/plex/status": {
+        "libraries": 3,
+        "status": "ok"
+      },
+      "/api/media/qbittorrent/status": {
+        "connection": "connected",
+        "download_bytes_per_second": 42000,
+        "status": "ok",
+        "upload_bytes_per_second": 3600
+      },
+      "/api/media/radarr/search": {
+        "results": [
+          {
+            "already_added": false,
+            "id": 222,
+            "title": "Across the Orchard",
+            "year": 2025
+          }
+        ]
+      },
+      "/api/media/radarr/status": {
+        "items": [],
+        "status": "ok",
+        "total": 0
+      },
+      "/api/media/sonarr/search": {
+        "results": [
+          {
+            "already_added": false,
+            "id": 111,
+            "title": "The Cloud Garden",
+            "year": 2025
+          }
+        ]
+      },
+      "/api/media/sonarr/status": {
+        "items": [
+          {
+            "progress": 28,
+            "state": "downloading",
+            "title": "The Cloud Garden"
+          }
+        ],
+        "status": "ok",
+        "total": 1
+      }
+    }
+  },
+  "recipes": {
+    "responses": {
+      "/api/recipes": {
+        "origins": [],
+        "recipes": [
+          {
+            "categories": [
+              "Weeknight"
+            ],
+            "collection": "personal",
+            "directions": [
+              "Warm the beans.",
+              "Toss with lemon and olive oil."
+            ],
+            "id": "33333333333333333333333333333333",
+            "ingredients": [
+              "White beans",
+              "Lemon",
+              "Olive oil"
+            ],
+            "name": "Lemon beans",
+            "origin": null,
+            "photo_path": null,
+            "servings": "2",
+            "total_time": "20 min"
+          }
+        ],
+        "total": 1
+      }
+    }
+  },
+  "research": {
+    "responses": {
+      "/api/library/research": {
+        "available_kinds": [
+          "research"
+        ],
+        "has_more": false,
+        "items": [
+          {
+            "created_at": "2025-05-01T12:00:00Z",
+            "format": "summary",
+            "id": "22222222222222222222222222222222",
+            "kind": "research",
+            "summary": "A fictional library entry for the offline preview.",
+            "tags": [
+              "garden"
+            ],
+            "title": "Seed storage notes",
+            "updated_at": "2025-05-01T12:00:00Z"
+          }
+        ]
+      },
+      "/api/library/research/22222222222222222222222222222222": {
+        "available_kinds": [
+          "research"
+        ],
+        "backlinks": [],
+        "created_at": "2025-05-01T12:00:00Z",
+        "format": "summary",
+        "id": "22222222222222222222222222222222",
+        "kind": "research",
+        "links": [],
+        "markdown": "## Example notes\n\nKeep seeds cool and dry.",
+        "summary": "A fictional library entry for the offline preview.",
+        "tags": [
+          "garden"
+        ],
+        "title": "Seed storage notes",
+        "updated_at": "2025-05-01T12:00:00Z"
+      }
+    }
+  },
+  "system": {
+    "responses": {
+      "/api/system": {
+        "cpu": {
+          "count": 8,
+          "percent": 22
+        },
+        "disks": [
+          {
+            "filesystem": "ext4",
+            "mount": "/example",
+            "usage": {
+              "free": 42949672960,
+              "percent": 60,
+              "total": 107374182400,
+              "used": 64424509440
+            }
+          }
+        ],
+        "load": [
+          0.2,
+          0.3,
+          0.4
+        ],
+        "memory": {
+          "percent": 40,
+          "total": 10737418240,
+          "used": 4294967296
+        },
+        "network": [
+          {
+            "interface": "example0",
+            "receive_bytes": 24000,
+            "receive_bytes_per_second": 600,
+            "transmit_bytes": 8000,
+            "transmit_bytes_per_second": 200
+          }
+        ],
+        "platform": "Example host",
+        "processes": {
+          "by_cpu": [
+            {
+              "cpu_percent": 11,
+              "name": "example-worker",
+              "pid": 1024,
+              "rss_bytes": 3145728
+            }
+          ],
+          "by_memory": []
+        },
+        "sampled_at": 1746100800,
+        "services": {
+          "system": {
+            "count": 0,
+            "status": "ok",
+            "units": []
+          },
+          "user": {
+            "count": 0,
+            "status": "ok",
+            "units": []
+          }
+        },
+        "uptime_seconds": 3600
+      }
+    }
+  },
+  "todoist": {
+    "responses": {
+      "/api/todoist": {
+        "api_configured": false,
+        "report": {
+          "active_days": 5,
+          "areas": [
+            {
+              "area": "Example project",
+              "completed": 12
+            }
+          ],
+          "completed": 12,
+          "longest_streak_days": 3,
+          "marked_achievements": 1,
+          "milestones": [
+            "First completion",
+            "10 completions"
+          ],
+          "months": [
+            {
+              "completed": 12,
+              "month": "2025-05"
+            }
+          ],
+          "source": "export",
+          "window": null
+        }
+      }
+    }
+  }
+}

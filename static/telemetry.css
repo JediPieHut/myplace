@@ -1,0 +1,58 @@
+.myplace-telemetry, .myplace-telemetry .mt-stack {
+  display: grid;
+  gap: .875rem;
+  min-width: 0;
+}
+.myplace-telemetry .mt-panel, .mt-card {
+  min-width: 0;
+  padding: clamp(.75rem, 2vw, 1.125rem);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+}
+.myplace-telemetry .mt-panel h2 { margin: 0 0 .75rem; }
+.myplace-telemetry .mt-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .75rem;
+}
+.mt-card { display: flex; flex-direction: column; gap: .35rem; }
+.mt-card .mt-label, .mt-note { color: var(--muted); font-size: .83rem; }
+.mt-card .mt-label { font-weight: 650; }
+.mt-card .mt-number { font-size: clamp(1.05rem, 2.4vw, 1.6rem); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.mt-card progress { width: 100%; height: .6rem; accent-color: var(--accent); }
+.myplace-telemetry .mt-note:empty { display: none; }
+.mt-actions, .mt-widgets, .mt-paging {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.mt-widgets { align-items: stretch; }
+.mt-widgets .mt-card { padding: .5rem .75rem; gap: .15rem; border-radius: var(--r-sm); }
+.mt-widgets .mt-card .mt-number { font-size: 1rem; }
+.mt-select { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; color: var(--muted); font-size: .86rem; }
+.mt-select select {
+  min-height: 2.625rem;
+  padding: .375rem .55rem;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  color: var(--text);
+  background: var(--field);
+}
+.myplace-telemetry .mt-scroll { max-width: 100%; overflow: auto; }
+.myplace-telemetry table { width: 100%; border-collapse: collapse; font-size: .85rem; text-align: start; }
+.myplace-telemetry :is(th, td) { padding: .5rem .6rem; border-bottom: 1px solid var(--line); text-align: start; }
+.myplace-telemetry th { color: var(--muted); font-weight: 650; }
+.myplace-telemetry td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.myplace-telemetry td:nth-child(-n+4), .myplace-telemetry tbody th {
+  min-width: 4.25rem;
+  max-width: 16rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.myplace-telemetry tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.myplace-telemetry .mt-services summary { cursor: pointer; min-height: 2.625rem; padding: .5rem .3rem; }
+.myplace-telemetry .mt-services .mt-scroll { max-height: 24rem; }

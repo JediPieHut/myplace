@@ -1,0 +1,108 @@
+.tracker {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tracker :is(.tracker-count, .tracker-message):empty { position: absolute; }
+.tracker .tracker-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  padding: clamp(14px, 2.5vw, 22px);
+}
+.tracker .tracker-toolbar > label:first-child { flex: 3 1 14rem; }
+.tracker .tracker-toolbar > label { flex: 1 1 10rem; }
+.tracker .tracker-label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  align-content: start;
+  color: var(--muted);
+  font-size: .85rem;
+  font-weight: 620;
+}
+.tracker .tracker-label :is(input, select, textarea) {
+  min-width: 0;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 11px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--field);
+  color: var(--text);
+  font-size: .95rem;
+  font-weight: 400;
+}
+.tracker .tracker-label textarea { resize: vertical; }
+.tracker .tracker-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tracker .tracker-retry { justify-self: start; }
+.tracker :is(.tracker-count, .tracker-message, .tracker-empty) { color: var(--muted); }
+.tracker .tracker-count { font-size: .85rem; }
+.tracker .tracker-error, .tracker .tracker-danger { color: var(--crit); }
+.tracker .tracker-empty { padding: clamp(16px, 3vw, 24px); }
+.tracker .tracker-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tracker .tracker-list:empty { display: none; }
+.tracker .tracker-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  min-width: 0;
+  padding: clamp(14px, 2.5vw, 20px);
+}
+.tracker .tracker-card > .tracker-actions { margin-top: auto; }
+.tracker .tracker-card-heading {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 6px 12px;
+}
+.tracker .tracker-badge {
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+  font-size: .78rem;
+  font-weight: 620;
+}
+.tracker :is(.tracker-details, .tracker-form-fields) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 10px 14px;
+  margin: 0;
+}
+.tracker .tracker-wide { grid-column: 1 / -1; }
+.tracker .tracker-details dt { color: var(--muted); font-size: .8rem; }
+.tracker .tracker-details dd { margin: 0; white-space: pre-wrap; }
+.tracker .tracker-dialog {
+  width: min(36rem, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: clamp(16px, 4vw, 24px);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.tracker .tracker-dialog::backdrop { background: rgb(3 5 15 / .7); }
+.tracker .tracker-dialog fieldset {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+}
+.tracker .tracker-dialog .tracker-message { margin-top: 12px; }

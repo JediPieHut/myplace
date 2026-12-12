@@ -1,0 +1,14 @@
+*
+!Dockerfile
+!pyproject.toml
+!LICENSE
+!myplace/
+!myplace/**
+!packages/
+!packages/**
+!plugins/
+!plugins/**
+!static/
+!static/**
+**/__pycache__/
+**/*.py[cod]

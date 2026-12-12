@@ -1,0 +1,21 @@
+name: Check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install '.[test]'
+      - run: python -m unittest discover -s tests -v
+      - run: node --check static/app.js && node --check static/tools.js
+      - run: docker compose up --build --wait --wait-timeout 120
+      - run: curl -fsS http://127.0.0.1:8000/api/tabs
+      - if: always()
+        run: docker compose down

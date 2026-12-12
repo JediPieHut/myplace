@@ -1,0 +1,34 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "myplace"
+version = "0.1.0"
+description = "A local Linux dashboard with declarative tabs"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    "fastapi>=0.133,<1",
+    "uvicorn>=0.34,<1",
+    "psutil>=6.1,<8",
+]
+
+[project.optional-dependencies]
+test = ["httpx2>=2,<3"]
+
+[project.scripts]
+myplace = "myplace.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["myplace"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"static" = "myplace/assets/static"
+"plugins" = "myplace/assets/plugins"
+"packages" = "myplace/assets/packages"
+"LICENSE" = "myplace/assets/LICENSE"
+
+[tool.hatch.build.targets.sdist]
+include = ["/myplace", "/static", "/plugins", "/packages", "/docs", "/tests", "/README.md", "/LICENSE", "/pyproject.toml", "/Dockerfile", "/.dockerignore", "/compose.yaml"]

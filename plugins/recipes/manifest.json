@@ -1,0 +1,8 @@
+{
+  "id": "recipes",
+  "name": "Recipes",
+  "kind": "recipes",
+  "description": "Browse your own recipes or import a Paprika collection.",
+  "version": "1.1.0",
+  "api": 1
+}

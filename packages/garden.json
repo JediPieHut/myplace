@@ -1,0 +1,14 @@
+{
+  "id": "garden-log",
+  "name": "Garden log",
+  "description": "Track what is sown, growing or harvested.",
+  "version": "1.0.0",
+  "kind": "tracker",
+  "api": 1,
+  "fields": [
+    {"key": "title", "label": "Plant", "type": "text"},
+    {"key": "sown", "label": "Date sown", "type": "date"},
+    {"key": "notes", "label": "Growing notes", "type": "textarea"}
+  ],
+  "statuses": ["To sow", "Growing", "Harvested"]
+}

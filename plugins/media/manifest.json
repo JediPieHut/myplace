@@ -1,0 +1,8 @@
+{
+  "id": "media",
+  "name": "Media",
+  "kind": "media",
+  "description": "Search for films and TV shows, add them to Radarr or Sonarr and check the queue.",
+  "version": "1.1.0",
+  "api": 1
+}

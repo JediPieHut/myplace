@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en" data-theme="aurora">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#060918">
+  <title>MyPlace</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/tools.css">
+  <link rel="stylesheet" href="/static/tracker.css">
+  <link rel="stylesheet" href="/static/extensions.css">
+  <script defer src="/static/tracker.js"></script>
+  <script defer src="/static/tools.js"></script>
+  <script defer src="/static/extensions.js"></script>
+  <link rel="stylesheet" href="/static/paycycle/budget.css">
+  <link rel="stylesheet" href="/static/telemetry.css">
+  <script defer src="/static/paycycle/core.js"></script>
+  <script defer src="/static/paycycle/budget.js"></script>
+  <script defer src="/static/telemetry.js"></script>
+  <link rel="stylesheet" href="/static/media.css">
+  <script defer src="/static/media.js"></script>
+  <link rel="stylesheet" href="/static/watches.css">
+  <script defer src="/static/watches.js"></script>
+  <link rel="stylesheet" href="/static/library.css">
+  <script defer src="/static/library.js"></script>
+  <link rel="stylesheet" href="/static/life.css">
+  <script defer src="/static/life.js"></script>
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Skip to content</a>
+  <aside class="rail">
+    <a class="brand" href="#" aria-label="MyPlace home">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 5.5 26.5 16 16 26.5 5.5 16 16 5.5Z"/><path d="M16 11.5 20.5 16 16 20.5 11.5 16 16 11.5Z"/></svg>
+      MyPlace
+    </a>
+    <div class="rail-label" id="rail-label">Workspace</div>
+    <nav id="navigation" aria-labelledby="rail-label"></nav>
+
+  </aside>
+  <div class="shell">
+    <a class="button quiet" id="ai-balances" href="#agents" hidden></a>
+    <header class="topbar">
+      <div class="shell-actions">
+        <button class="button quiet" id="open-setup" type="button" hidden>Setup</button>
+        <button class="button quiet" id="open-ai-guide" type="button">AI setup guide</button>
+      </div>
+      <div class="theme-control"><label for="theme">Theme</label><select id="theme" autocomplete="off"><option value="aurora">Aurora</option><option value="midnight">Midnight</option><option value="daylight">Daylight</option></select></div>
+    </header>
+    <main id="workspace" tabindex="-1">
+      <div id="announcement" class="notice" role="status"></div>
+      <header class="view-header">
+        <div><h1 id="view-title" tabindex="-1">MyPlace</h1><p id="view-description" class="lede" hidden></p></div>
+        <div id="view-actions" class="view-actions"></div>
+      </header>
+      <div id="view"><p class="muted" role="status">Loading tabs…</p></div>
+      <noscript><p>Turn on JavaScript to use MyPlace.</p></noscript>
+    </main>
+  </div>
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-description">
+    <form method="dialog">
+      <h2 id="confirm-title">Uninstall tab?</h2>
+      <p class="muted" id="confirm-description"></p>
+      <div class="actions"><button class="button" value="cancel" autofocus>Cancel</button><button class="button danger" value="uninstall">Uninstall</button></div>
+    </form>
+  </dialog>
+  <dialog id="import-dialog" aria-labelledby="import-title" aria-describedby="import-description">
+    <form id="import-form">
+      <h2 id="import-title">Import tracker</h2>
+      <p class="muted" id="import-description">Choose a tracker JSON file. After importing, install it from the Community section.</p>
+      <label class="field-label" for="manifest-file">Manifest file</label>
+      <input id="manifest-file" type="file" accept=".json,application/json" required autofocus>
+      <div class="actions"><button class="button" id="import-cancel" type="button">Cancel</button><button class="button primary" id="import-submit" type="submit">Import</button></div>
+      <p class="form-feedback muted" id="import-feedback" role="status"></p>
+    </form>
+  </dialog>
+  <dialog id="setup-dialog" aria-labelledby="setup-title" aria-describedby="setup-description">
+    <p id="setup-step" class="eyebrow"></p>
+    <h2 id="setup-title" tabindex="-1"></h2>
+    <p id="setup-description" class="muted"></p>
+    <div id="setup-options"></div>
+    <p class="form-feedback muted" id="setup-feedback" role="status"></p>
+    <div class="actions" id="setup-actions"></div>
+  </dialog>
+  <dialog id="ai-guide-dialog" aria-labelledby="ai-guide-title" aria-describedby="ai-guide-description">
+    <h2 id="ai-guide-title">AI setup guide</h2>
+    <p id="ai-guide-description" class="muted">If you use an AI assistant that can read local files, open your MyPlace checkout in it. MyPlace does not connect to that assistant or send it any data.</p>
+    <p class="muted">The setup steps are in <code>README.md</code>. If you want to contribute changes, see <code>CONTRIBUTING.md</code>.</p>
+    <label class="field-label" for="ai-prompt">Prompt to paste into your assistant</label>
+    <textarea id="ai-prompt" readonly rows="5">Read README.md in my MyPlace checkout and walk me through local setup. If I ask to change the code, read CONTRIBUTING.md first. Ask before running commands or changing files, and do not read my saved MyPlace data.</textarea>
+    <p class="form-feedback muted" id="ai-guide-feedback" role="status"></p>
+    <div class="actions"><button class="button primary" id="copy-ai-prompt" type="button">Copy prompt</button><button class="button" id="close-ai-guide" type="button" autofocus>Close</button></div>
+  </dialog>
+</body>
+</html>

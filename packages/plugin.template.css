@@ -1,0 +1,6 @@
+/* Edit this file to adjust the preview without changing the shipped stylesheet. */
+.myplace-preview-page { display: block; }
+.myplace-preview { max-width: 70rem; margin-inline: auto; padding: 1.25rem; }
+.myplace-preview header { margin-block-end: 1rem; }
+.myplace-preview #plugin-title { margin: 0 0 .45rem; }
+.myplace-preview > header > .muted { font-weight: 650; }

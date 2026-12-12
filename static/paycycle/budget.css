@@ -1,0 +1,46 @@
+.pc-app { min-width: 0; color: var(--text); }
+.pc-content { display: grid; gap: 16px; }
+.pc-status { margin-block: 0 12px; color: var(--accent); overflow-wrap: anywhere; }
+.pc-status:empty { display: none; }
+.pc-error, .pc-negative { color: var(--crit); }
+.pc-toolbar, .pc-actions, .pc-payment, .pc-import-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pc-toolbar { justify-content: space-between; align-items: end; padding-inline: 2px; }
+.pc-toolbar > label { min-width: min(100%, 12rem); max-width: 100%; }
+.pc-toolbar nav { gap: 4px; }
+.pc-payment { align-items: baseline; }
+.pc-import-fields { align-items: end; }
+.pc-toolbar .button, .pc-card .button { min-height: 40px; white-space: normal; }
+.pc-card { display: grid; gap: 12px; min-width: 0; padding: clamp(14px, 2.4vw, 23px);
+  border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.pc-card > *, .pc-form, .pc-form-grid > * { min-width: 0; }
+.pc-card h3 { margin: 4px 0 0; font-size: 1rem; }
+.pc-note { color: var(--muted); font-size: .9rem; }
+.pc-period { font-size: 1.15rem; font-weight: 650; }
+.pc-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 8px; margin: 0; }
+.pc-stat { min-width: 0; padding: 11px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel); }
+.pc-stat:first-child { border-color: var(--line-2); }
+.pc-stat dt { font-size: .83rem; color: var(--muted); }
+.pc-stat dd { margin: 3px 0 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.pc-stat dd:not(.pc-note) { font-size: clamp(1.05rem, 2vw, 1.4rem); font-weight: 680; }
+.pc-form { display: grid; gap: 10px; }
+.pc-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 8px; }
+.pc-field { min-width: 0; display: grid; gap: 4px; font-size: .88rem; font-weight: 560; }
+.pc-field input, .pc-app select { width: 100%; max-width: 100%; min-width: 0; min-height: 40px; padding: 5px 8px; color: var(--text);
+  background: var(--field); border: 1px solid var(--line-2); border-radius: var(--r-sm); }
+.pc-app select { text-overflow: ellipsis; }
+.pc-app input[type=checkbox] { width: 1.2rem; height: 1.2rem; accent-color: var(--accent); }
+.pc-table { width: 100%; overflow-x: auto; }
+.pc-table table { width: 100%; border-collapse: collapse; }
+.pc-table th, .pc-table td { min-width: 4.65rem; padding: 6px 9px; border-bottom: 1px solid var(--line);
+  text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
+.pc-table td { max-width: 24rem; }
+.pc-table th { color: var(--muted); font-size: .83rem; }
+.pc-table select { min-width: 10rem; }
+.pc-table .button { min-height: 34px; padding: 3px 8px; }
+.pc-card > .pc-note:empty { display: none; }
+@media (max-width: 520px) {
+  .pc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pc-toolbar { align-items: stretch; }
+  .pc-toolbar > label { width: 100%; }
+  .pc-table th, .pc-table td { padding-inline: 6px; }
+}

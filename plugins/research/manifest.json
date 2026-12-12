@@ -1,0 +1,8 @@
+{
+  "id": "research",
+  "name": "Research",
+  "kind": "research",
+  "description": "Keep full Markdown reports and search them alongside your ideas.",
+  "version": "1.1.0",
+  "api": 1
+}

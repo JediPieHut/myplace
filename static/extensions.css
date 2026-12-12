@@ -1,0 +1,11 @@
+.ext-market, .ext-local { margin-block: 1.25rem; padding: 1rem; }
+.ext-market h2, .ext-market h3, .ext-local h2 { margin-block: 0 .45rem; }
+.ext-source-choice { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-block: 1rem; }
+.ext-file { display: grid; gap: .35rem; min-width: 0; }
+.ext-file input { min-width: 0; max-width: 100%; }
+.ext-file input[type="url"] { width: min(29rem, 100%); }
+.ext-entries { display: grid; gap: .75rem; }
+.ext-entry { padding: .85rem; min-width: 0; }
+.ext-entry .actions, .ext-entry .ext-file { margin-block-start: .65rem; }
+.ext-digest { overflow-wrap: anywhere; font-size: .82rem; }
+.ext-frame { display: block; width: 100%; min-height: 31rem; margin-block-start: .75rem; border: 0; border-radius: .5rem; }

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "garden-log",
+      "name": "Garden log",
+      "description": "Track what is sown, growing or harvested.",
+      "kind": "tracker",
+      "file": "garden.json",
+      "sha256": "45cef0bb27242db6b21e40c3249cf08d318e8140d334fb4ad5a65f68982adb19"
+    }
+  ]
+}

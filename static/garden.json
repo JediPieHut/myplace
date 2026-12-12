@@ -1,0 +1,15 @@
+{
+  "id": "garden",
+  "name": "Garden",
+  "description": "Track what you planted, where it grows and when to harvest it.",
+  "version": "1.0.0",
+  "kind": "tracker",
+  "api": 1,
+  "fields": [
+    {"key": "title", "label": "Plant", "type": "text"},
+    {"key": "location", "label": "Bed or pot", "type": "text"},
+    {"key": "sown", "label": "Sown on", "type": "date"},
+    {"key": "harvest", "label": "Expected harvest", "type": "date"}
+  ],
+  "statuses": ["Planned", "Sown", "Growing", "Harvested"]
+}

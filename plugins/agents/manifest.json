@@ -1,0 +1,8 @@
+{
+  "id": "agents",
+  "kind": "agents",
+  "name": "Agents",
+  "description": "Explore model usage, project costs and configured allowances.",
+  "api": 1,
+  "version": "1.1.0"
+}

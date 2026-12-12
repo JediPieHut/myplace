@@ -13,6 +13,17 @@ cp -i skills/myplace-tools/SKILL.md "$skill_home/SKILL.md"
 hermes skills list
 ```
 
+On Windows, use PowerShell in the checkout. This creates a new skill directory and stops if the skill already exists.
+
+```powershell
+$profileHome = if ($env:HERMES_HOME) { $env:HERMES_HOME } else { Join-Path $env:LOCALAPPDATA 'hermes' }
+$target = Join-Path $profileHome 'skills\myplace-tools'
+New-Item -ItemType Directory -Path $target -ErrorAction Stop | ForEach-Object {
+    Copy-Item skills\myplace-tools\SKILL.md -Destination $_.FullName
+}
+hermes skills list
+```
+
 If you launch Hermes with an explicit named profile, use that profile's home in the copy step and run `hermes -p PROFILE skills list` to verify it. Start a new Hermes session and use `/myplace-tools` or ask Hermes to use the MyPlace tools skill. The [Hermes skill guide](https://hermes-agent.nousresearch.com/docs/guides/work-with-skills) explains how local skills are discovered.
 
 Ask Hermes to start with the [Camera prices example](../examples/camera-prices/README.md) using only its fictional inputs and a disposable state directory. For your own tool, agree on the source, which fields should appear and what counts as an alert. Hermes must run the CLI on the MyPlace host, with access to the same state directory as the dashboard, from the MyPlace Python environment.

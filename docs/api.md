@@ -10,9 +10,11 @@ Default URL: `http://127.0.0.1:8000` (also `http://localhost:8000`). Shell at `/
 | `POST /api/tabs/{id}/{install,enable,disable,uninstall}` | Updated tab object directly. Install and enable are separate. Uninstall keeps saved data so a reinstall is recoverable. |
 | `GET /api/data/{id}` | `200`, the saved JSON object (`{}` before the first save), and a strong `ETag` header. |
 | `PUT /api/data/{id}` | `200`, the replacement JSON object, and its new strong `ETag` header. Requires `If-Match` and `Content-Type: application/json`. Body limit: 1 MiB. |
-| `GET /api/system` | `{"cpu":{"percent":number,"count":number},"memory":{"total":bytes,"used":bytes,"available":bytes,"percent":number},"disk":{"total":bytes,"used":bytes,"free":bytes,"percent":number},"load":[one,five,fifteen],"uptime_seconds":number,"platform":string}`. |
+| `GET /api/system` | `{"cpu":{"percent":number,"count":number},"memory":{"total":bytes,"used":bytes,"available":bytes,"percent":number},"disk":{"total":bytes,"used":bytes,"free":bytes,"percent":number},"load":[one,five,fifteen] or null,"uptime_seconds":number,"platform":string}`. |
 
-Writes require an exact same-origin `Origin` header; browsers supply it on same-origin POST and PUT. Requests with unknown IDs return `404`; data for disabled or uninstalled tabs and enabling an uninstalled tab return `409`. Invalid JSON or non-object payloads return `422`, unsupported content types `415`, and oversized payloads `413`. Error bodies use `{"detail":"…"}`. Fresh installations start with no active tabs. `GET /api/setup` returns the `completed` flag. `PUT /api/setup` with `{"completed":true}` records completion.
+Writes require an exact same-origin `Origin` header; browsers supply it on same-origin POST and PUT. Requests with unknown IDs return `404`; data for disabled or uninstalled tabs and enabling an uninstalled tab return `409`. Invalid JSON or non-object payloads return `422`, unsupported content types `415`, and oversized payloads `413`. Error bodies use `{"detail":"…"}`. Fresh installations start with no active tabs. `GET /api/setup` returns `completed` and, after an explicit choice, `hermes_opt_in`. `PUT /api/setup` with `{"completed":true}` records completion without changing consent. Include `"hermes_opt_in":true` to connect or `"hermes_opt_in":false` to disconnect.
+
+`GET /api/hermes/status` checks for local installation markers. `GET /api/hermes/overview` returns process, profile, skill, tool, schedule and usage metadata only after consent and activation of the Agents tab. Uninstalling Agents clears consent. See [Hermes activity](telemetry.md) for what the dashboard reads.
 
 ## Saving tab data
 

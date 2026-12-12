@@ -170,6 +170,7 @@ class TelemetryTests(unittest.TestCase):
         from myplace.telemetry import _processes
 
         signatures = [
+            ('/usr/bin/python3.14', ['python', '-I', '-c', 'private-arg'], True),
             ('/usr/bin/python3.13', ['python', '-m', 'hermes_cli.main', 'gateway', 'private-arg'], True),
             (r'C:\Apps\Hermes Agent.exe', [], True),
             ('/usr/bin/python3', ['python', '-m', 'another_app', 'hermes'], False),
@@ -181,6 +182,7 @@ class TelemetryTests(unittest.TestCase):
         for pid, (exe, args, _) in enumerate(signatures):
             process = Mock(pid=pid)
             process.oneshot.side_effect = nullcontext
+            process.name.return_value = 'hermes' if pid == 0 else 'other'
             process.exe.return_value = exe
             process.cmdline.return_value = args
             process.cpu_times.return_value = SimpleNamespace(user=1, system=2)
@@ -191,7 +193,8 @@ class TelemetryTests(unittest.TestCase):
             result = _processes()
         self.assertEqual([row[-1] for row in result.values()], [known for _, _, known in signatures])
         self.assertNotIn('private-', json.dumps(result))
-        processes[1].cmdline.assert_not_called()
+        processes[0].cmdline.assert_not_called()
+        processes[2].cmdline.assert_not_called()
 
     def test_hermes_usage_reads_wal_groups_projects_and_models_without_double_counting(self):
         from myplace.telemetry import collect_agents

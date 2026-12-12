@@ -1,6 +1,8 @@
 # Make a MyPlace tab
 
-Start with [Garden](static/garden.json). Save the raw file, change the ID to something unique, rename the tab and edit the fields. Use lowercase letters, digits and single hyphens in the ID. Keep `api` at `1` and use a version like `1.0.0`.
+For a tab that shows the results of a Hermes task, start with the [tool guide](docs/tools.md) and [Camera prices](packages/camera-prices.tool.json). Use `kind: tool` in the community index. Share only the definition and setup instructions. Test it with fictional results and explain any credentials, costs or scheduled work the owner would need to arrange.
+
+For a tracker that people fill in themselves, start with [Garden](static/garden.json). Save the raw file, change the ID to something unique, rename the tab and edit the fields. Use lowercase letters, digits and single hyphens in the ID. Keep `api` at `1` and use a version like `1.0.0`.
 
 1. Open **Marketplace → Import tracker** and choose the JSON file. The file must fit within 64 KiB. Import adds a listing without activating it.
 2. Select **Install → Activate → Open** on your listing. Check the form and status choices.

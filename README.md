@@ -38,7 +38,7 @@ py -3 -m venv .venv
 
 ### Connect Hermes
 
-Open [MyPlace](http://127.0.0.1:8000) and choose **Agents** to see your local Hermes activity. If you skipped setup, install and activate Agents from Marketplace. Use **System** to check processes and machine resources. Stop MyPlace with Ctrl+C. To start it again, repeat the last command for your platform.
+Open [MyPlace](http://127.0.0.1:8000), select **Connect Hermes** and finish setup. If you skipped setup, open **Marketplace → Connect Hermes**. Use **System** to check processes and machine resources. Stop MyPlace with Ctrl+C. To start it again, repeat the last command for your platform.
 
 For a remote host, leave MyPlace running there and run the following command on your own computer. Replace `user@host` with your SSH destination, then open [the forwarded dashboard](http://127.0.0.1:18000).
 
@@ -47,6 +47,12 @@ ssh -N -L 127.0.0.1:18000:127.0.0.1:8000 user@host
 ```
 
 **Docker:** Run `docker compose up --build` with Docker Engine 28+ and Compose. By default the container sees its own files and processes, not the host’s Hermes profile. Use the native install for local Hermes discovery. Never mount your entire Hermes home into a container just to expose usage data.
+
+## Try a tool tab
+
+In **Marketplace → Browse bundled examples**, find **Camera prices** and choose **Fetch and verify**. Review the package before importing it. It starts empty. Follow the [example](examples/camera-prices/README.md) to publish three fictional listings. You should see one option under €350.
+
+![Camera prices tab showing three fictional listings and one within budget](docs/camera.png)
 
 ## Choose your tabs
 
@@ -62,7 +68,7 @@ ssh -N -L 127.0.0.1:18000:127.0.0.1:8000 user@host
 
 Try **Import tracker** with [Garden](static/garden.json). You can [make your own](CONTRIBUTING.md) and share the JSON file. The dashboard reads its fields without running someone else's code.
 
-For a custom interface, download a tab's [source package](docs/extensions.md). Open **Marketplace → Browse bundled example** to try Garden log. You can also load a community index from a file or a specific GitHub commit. There’s no hosted store or automatic update service.
+For a custom interface, download a tab's [source package](docs/extensions.md). Open **Marketplace → Browse bundled examples** to try Garden log or Camera prices. You can also load a community index from a file or a specific GitHub commit. There’s no hosted store or automatic update service.
 
 ## Your data
 

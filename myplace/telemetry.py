@@ -65,6 +65,13 @@ def _processes():
                     name = ntpath.basename(process.exe()) or None
                 except psutil.AccessDenied:
                     name = None
+                # Packaged Python launchers may use -I -c and set their own process title.
+                try:
+                    title = process.name()
+                    if isinstance(title, str) and title.lower().removesuffix('.exe') in _HERMES_EXES:
+                        name = title
+                except (psutil.AccessDenied, OSError):
+                    pass
                 rows[process.pid] = (started, cpu.user + cpu.system, rss, name, _is_hermes_process(process, name))
         except (psutil.Error, OSError):
             continue

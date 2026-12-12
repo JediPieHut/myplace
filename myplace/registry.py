@@ -2,10 +2,10 @@
 
 import json
 import logging
-import os
 from pathlib import Path
 import re
-import stat
+
+from ._local_files import open_directory
 
 MANIFEST_LIMIT = 64 * 1024
 DATA_LIMIT = 1024 * 1024
@@ -107,28 +107,20 @@ def validate_manifest(manifest, *, community=False, expected_id=None):
 def disk_catalog(root: Path):
     catalog = {}
     try:
-        entries = list(root.iterdir())
+        with open_directory(root) as directory:
+            for key in directory.names():
+                if not valid_id(key):
+                    continue
+                try:
+                    with directory.child(key) as plugin, plugin.reader("manifest.json") as source:
+                        body = source.read(MANIFEST_LIMIT + 1)
+                        if len(body) > MANIFEST_LIMIT:
+                            raise ValueError("Manifest is too large")
+                    catalog[key] = validate_manifest(decode_object(body), expected_id=key)
+                except (OSError, ValueError):
+                    log.warning("Ignoring invalid manifest for %s", key)
     except FileNotFoundError:
-        return catalog
-    for entry in entries:
-        key = entry.name
-        if not valid_id(key) or entry.is_symlink() or not entry.is_dir():
-            continue
-        try:
-            # Anchor the read to the real plugin directory. Reject symlinks and
-            # devices/FIFOs even if the local catalog changes during discovery.
-            parent = os.open(entry, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-            try:
-                fd = os.open("manifest.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
-                with os.fdopen(fd, "rb") as source:
-                    if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
-                        raise ValueError("Manifest is not a regular file")
-                    body = source.read(MANIFEST_LIMIT + 1)
-                    if len(body) > MANIFEST_LIMIT:
-                        raise ValueError("Manifest is too large")
-            finally:
-                os.close(parent)
-            catalog[key] = validate_manifest(decode_object(body), expected_id=key)
-        except (OSError, ValueError):
-            log.warning("Ignoring invalid manifest for %s", key)
+        pass
+    except (OSError, ValueError):
+        log.warning("Ignoring inaccessible plugin directory")
     return catalog

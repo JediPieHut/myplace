@@ -8,7 +8,36 @@ import sqlite3
 from threading import Lock
 from uuid import uuid4
 
+from ._local_files import open_directory
 from .registry import KINDS, encode, validate_manifest
+
+
+@contextmanager
+def state_database(path, *, create=False, read_only=False, private=False):
+    with open_directory(path.parent, create=create) as directory:
+        # SQLite opens its own handles to the database and sidecars. Keep the
+        # app directory non-writable to other users on POSIX; on Windows its
+        # ACL is inherited and our no-delete handles also pin the path.
+        if os.name != 'nt':
+            folder = os.fstat(directory.fd)
+            if folder.st_uid != os.getuid() or folder.st_mode & 0o022:
+                raise ValueError('Use a state directory owned by the current user and not writable by others')
+        with directory.checked_file(path.name, create=create) as info:
+            if private and info is not None and (info.st_uid != os.getuid() or info.st_mode & 0o077):
+                raise ValueError('Use a private database owned by the current user')
+            for suffix in ('-journal', '-wal', '-shm'):
+                try:
+                    with directory.checked_file(path.name + suffix, share_delete=True):
+                        pass
+                except FileNotFoundError:
+                    pass
+            uri = (directory.path / path.name).as_uri()
+            if uri.startswith('file://') and not uri.startswith('file:///'):
+                # Encode a UNC path without handing SQLite a URI authority.
+                uri = 'file:////' + uri[len('file://'):]
+            mode = 'ro' if read_only else 'rw'
+            with closing(sqlite3.connect(f'{uri}?mode={mode}', uri=True)) as db, db:
+                yield db
 
 
 class Store:
@@ -22,10 +51,7 @@ class Store:
         with self._lock:
             if self._ready:
                 return
-            self.path.mkdir(mode=0o700, parents=True, exist_ok=True)
-            fd = os.open(self.db, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
-            os.close(fd)
-            with closing(sqlite3.connect(self.db)) as db, db:
+            with state_database(self.db, create=True) as db:
                 db.execute("BEGIN IMMEDIATE")
                 version = db.execute("PRAGMA user_version").fetchone()[0]
                 if version == 0:
@@ -37,7 +63,7 @@ class Store:
                 elif version == 1:
                     db.execute("ALTER TABLE data ADD COLUMN revision TEXT NOT NULL DEFAULT ''")
                     db.execute("UPDATE data SET revision = lower(hex(randomblob(16)))")
-                elif version not in {2, 3, 4}:
+                elif version not in {2, 3, 4, 5}:
                     raise RuntimeError(f"Unsupported MyPlace state schema: {version}")
                 if version < 3:
                     db.execute("""CREATE TABLE setup (id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -45,13 +71,15 @@ class Store:
                     db.execute("INSERT INTO setup VALUES (1, 0)")
                 if version < 4:
                     archive_retired_manifests(db)
-                    db.execute("PRAGMA user_version = 4")
+                if version < 5:
+                    db.execute('ALTER TABLE setup ADD COLUMN hermes_opt_in INTEGER CHECK (hermes_opt_in IN (0, 1))')
+                    db.execute("PRAGMA user_version = 5")
             self._ready = True
 
     @contextmanager
     def session(self, *, write=False):
         self.prepare()
-        with closing(sqlite3.connect(self.db)) as db, db:
+        with state_database(self.db) as db:
             db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             yield db
 
@@ -59,9 +87,20 @@ class Store:
         with self.session() as db:
             return bool(db.execute("SELECT completed FROM setup WHERE id = 1").fetchone()[0])
 
-    def complete_setup(self):
+    def setup_state(self):
+        with self.session() as db:
+            done, consent = db.execute('SELECT completed, hermes_opt_in FROM setup WHERE id = 1').fetchone()
+        state = {'completed': bool(done)}
+        if consent is not None:
+            state['hermes_opt_in'] = bool(consent)
+        return state
+
+    def hermes_opted_in(self):
+        return self.setup_state().get('hermes_opt_in', False)
+
+    def complete_setup(self, consent=None):
         with self.session(write=True) as db:
-            db.execute("UPDATE setup SET completed = 1 WHERE id = 1")
+            db.execute('UPDATE setup SET completed = 1, hermes_opt_in = COALESCE(?, hermes_opt_in) WHERE id = 1', (consent,))
 
 
 def load_manifest(key, raw, *, community=False):

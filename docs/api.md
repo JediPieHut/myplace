@@ -10,7 +10,7 @@ Default URL: `http://127.0.0.1:8000` (also `http://localhost:8000`). Shell at `/
 | `POST /api/tabs/{id}/{install,enable,disable,uninstall}` | Updated tab object directly. Install and enable are separate. Uninstall keeps saved data so a reinstall is recoverable. |
 | `GET /api/data/{id}` | `200`, the saved JSON object (`{}` before the first save), and a strong `ETag` header. |
 | `PUT /api/data/{id}` | `200`, the replacement JSON object, and its new strong `ETag` header. Requires `If-Match` and `Content-Type: application/json`. Body limit: 1 MiB. |
-| `GET /api/system` | `{"cpu":{"percent":number,"count":number},"memory":{"total":bytes,"used":bytes,"available":bytes,"percent":number},"disk":{"total":bytes,"used":bytes,"free":bytes,"percent":number},"load":[one,five,fifteen],"uptime_seconds":number,"platform":"Linux"}`. |
+| `GET /api/system` | `{"cpu":{"percent":number,"count":number},"memory":{"total":bytes,"used":bytes,"available":bytes,"percent":number},"disk":{"total":bytes,"used":bytes,"free":bytes,"percent":number},"load":[one,five,fifteen],"uptime_seconds":number,"platform":string}`. |
 
 Writes require an exact same-origin `Origin` header; browsers supply it on same-origin POST and PUT. Requests with unknown IDs return `404`; data for disabled or uninstalled tabs and enabling an uninstalled tab return `409`. Invalid JSON or non-object payloads return `422`, unsupported content types `415`, and oversized payloads `413`. Error bodies use `{"detail":"…"}`. Fresh installations start with no active tabs. `GET /api/setup` returns the `completed` flag. `PUT /api/setup` with `{"completed":true}` records completion.
 
@@ -28,7 +28,7 @@ An installation saves the validated manifest and version to SQLite. Editing or r
 
 Community imports are kept in the user state database, separately from the disk catalog; they never overwrite another registry entry and uninstalling a tab does not delete its imported listing. Importing never installs or enables it, and the server never downloads from a URL.
 
-`GET /api/system` requires an installed, enabled System tab. It returns `409` if System is available but uninstalled, or installed but disabled, and `404` if no System tab exists. The server collects metrics only after this check. Metrics come from the running Linux environment via psutil. In Docker, procfs figures may reflect the Linux host and not container quotas; disk usage is for the state volume. There is no Docker socket or host-filesystem mount.
+`GET /api/system` requires an installed, enabled System tab. It returns `409` if System is available but uninstalled, or installed but disabled, and `404` if no System tab exists. The server collects metrics only after this check. MyPlace samples the machine running the server through psutil. Available counters and process permissions vary by operating system. In Docker, procfs figures may reflect the Linux host and not container quotas; disk usage is for the state volume. There is no Docker socket or host-filesystem mount.
 
 ## Recover an older tab definition
 

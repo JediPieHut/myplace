@@ -4,6 +4,7 @@ from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
+import os
 import unittest
 from unittest.mock import patch
 
@@ -95,7 +96,8 @@ class MediaTests(unittest.TestCase):
         self.install()
         token = self.root / 'sonarr-key'
         token.write_text('fictional-sonarr-key\n')
-        token.chmod(0o600)
+        if os.name != 'nt':
+            token.chmod(0o600)
         self.configure('sonarr', url='https://media.example.test:8443/sonarr/', api_key_file=str(token))
         self.replies.append(FakeResponse([
             {'title': 'A & B fictional-sonarr-key', 'year': 2024, 'tvdbId': 12, 'id': 0,
@@ -253,6 +255,7 @@ class MediaTests(unittest.TestCase):
         self.assertEqual(response.json(), {'detail': 'qBittorrent status is unavailable'})
         self.assertEqual(len(self.calls), 1)
 
+    @unittest.skipIf(os.name == 'nt', 'POSIX permission bits are not Windows ACLs')
     def test_config_ignores_no_service_and_rejects_non_private_secret_files(self):
         self.install()
         token = self.root / 'insecure-key'

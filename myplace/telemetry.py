@@ -5,8 +5,10 @@ from contextlib import closing, contextmanager
 import hashlib
 from http.client import HTTPException as HTTPClientError, HTTPSConnection
 import json
+import ntpath
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
+import platform
 import posixpath
 import re
 import shutil
@@ -17,12 +19,38 @@ import time
 from fastapi import APIRouter, HTTPException, Query, Response
 import psutil
 
+from . import hermes_bridge
 from .registry import disk_catalog
 from .store import installed
 
 
 def _fields(value, *names):
     return {name: getattr(value, name) for name in names}
+
+
+_HERMES_EXES = {'hermes', 'hermes-agent', 'hermes agent', 'hermes desktop', 'hermes-desktop'}
+_PYTHON_EXE = re.compile(r'(?:pythonw?|pypy)(?:[0-9]+(?:\.[0-9]+)*)?')
+
+
+def _is_hermes_process(process, name):
+    executable = (name or '').lower().removesuffix('.exe')
+    if executable in _HERMES_EXES or executable.startswith(('hermes helper (', 'hermes agent helper (')):
+        return True
+    if not _PYTHON_EXE.fullmatch(executable):
+        return False
+    try:
+        # Launcher positions only, for Python wrappers whose executable name is
+        # otherwise indistinguishable. Never emit argv or inspect the process env.
+        launch = process.cmdline()[1:3]
+    except (psutil.Error, OSError):
+        return False
+    if launch[:1] == ['-m']:
+        return len(launch) == 2 and launch[1] in ('hermes_cli', 'hermes_cli.main')
+    if not launch:
+        return False
+    script = launch[0].replace('\\', '/').lower()
+    return (ntpath.basename(script) in ('hermes', 'hermes-script.py')
+            or script.endswith(('/hermes-agent/hermes_cli/main.py', '/hermes-agent/gateway/run.py')))
 
 
 def _processes():
@@ -34,17 +62,18 @@ def _processes():
                 rss = process.memory_info().rss
                 started = process.create_time()
                 try:
-                    # No cmdline, environment, username, or full executable path.
-                    name = os.path.basename(process.exe()) or None
+                    name = ntpath.basename(process.exe()) or None
                 except psutil.AccessDenied:
                     name = None
-                rows[process.pid] = (started, cpu.user + cpu.system, rss, name)
+                rows[process.pid] = (started, cpu.user + cpu.system, rss, name, _is_hermes_process(process, name))
         except (psutil.Error, OSError):
             continue
     return rows
 
 
-def _services(user=False):
+def _services(system, user=False):
+    if system != 'Linux':
+        return {'status': 'unavailable', 'units': []}
     service_manager = shutil.which('systemctl', path='/usr/bin:/bin')
     if service_manager is None:
         return {'status': 'unavailable', 'units': []}
@@ -80,24 +109,53 @@ def _services(user=False):
 _REMOTE_DISKS = {'nfs', 'nfs4', 'cifs', 'smb3', 'ceph', '9p', 'fuse.sshfs', 'glusterfs', 'afs', 'davfs'}
 
 
-def collect_system(state_path):
-    """Sample live metrics without reading command lines, environment or logs."""
-    previous_processes = _processes()
-    process_start = time.monotonic()
-    previous_net = psutil.net_io_counters(pernic=True, nowrap=False)
-    net_start = time.monotonic()
-    cpu = psutil.cpu_percent(interval=0.15)
-    net = psutil.net_io_counters(pernic=True, nowrap=False)
-    net_elapsed = max(time.monotonic() - net_start, 0.001)
+def _network_counters():
+    try:
+        return psutil.net_io_counters(pernic=True, nowrap=False) or {}
+    except (OSError, RuntimeError):
+        return {}
+
+
+def _load_average():
+    getloadavg = getattr(os, 'getloadavg', None)
+    try:
+        return list(getloadavg()) if getloadavg is not None else None
+    except OSError:
+        return None
+
+
+def _sample_rows(previous_processes, process_start):
     current_processes = _processes()
     process_elapsed = max(time.monotonic() - process_start, 0.001)
     processes = []
-    for pid, (born, cpu_seconds, rss, name) in current_processes.items():
+    for pid, (born, cpu_seconds, rss, name, is_hermes) in current_processes.items():
         previous = previous_processes.get(pid)
         percent = None
         if previous and previous[0] == born and cpu_seconds >= previous[1]:
             percent = round(100 * (cpu_seconds - previous[1]) / process_elapsed, 1)
-        processes.append(dict(pid=pid, name=name, cpu_percent=percent, rss_bytes=rss))
+        processes.append(dict(pid=pid, name=name, cpu_percent=percent, rss_bytes=rss, is_hermes=is_hermes))
+    return processes
+
+
+def _hermes_inventory():
+    previous = _processes()
+    started = time.monotonic()
+    time.sleep(0.1)
+    items = [row for row in _sample_rows(previous, started) if row['is_hermes']]
+    return {'status': 'ok', 'count': len(items), 'items': items[:64]}
+
+
+def collect_system(state_path):
+    """Sample host metrics without exposing launch arguments, environment or logs."""
+    system = platform.system()
+    previous_processes = _processes()
+    process_start = time.monotonic()
+    previous_net = _network_counters()
+    net_start = time.monotonic()
+    cpu = psutil.cpu_percent(interval=0.15)
+    net = _network_counters()
+    net_elapsed = max(time.monotonic() - net_start, 0.001)
+    processes = _sample_rows(previous_processes, process_start)
     def cpu_order(row):
         value = row['cpu_percent']
         return (1 if value is None else -value, row['pid'])
@@ -118,20 +176,30 @@ def collect_system(state_path):
         except OSError:
             return None
 
-    mounts = {part.mountpoint: part.fstype for part in psutil.disk_partitions(all=False)}
-    mounts.setdefault('/', None)  # Overlay-root containers may omit / from psutil's list.
-    disks = [dict(mount=path, filesystem=fstype, usage=None if fstype in _REMOTE_DISKS else disk_usage(path))
-             for path, fstype in sorted(mounts.items())]
+    try:
+        partitions = psutil.disk_partitions(all=False)
+    except OSError:
+        partitions = []
+    mounts = {part.mountpoint: (part.fstype, 'remote' in getattr(part, 'opts', '').lower().split(','))
+              for part in partitions}
+    # Overlay-root containers can omit /. Windows instead uses the app's drive.
+    root = PureWindowsPath(state_path).anchor if system == 'Windows' else '/'
+    if root:
+        mounts.setdefault(root, (None, False))
+    disks = [dict(mount=path, filesystem=fstype, usage=None if remote or path.startswith('\\\\')
+                  or (fstype or '').lower() in _REMOTE_DISKS else disk_usage(path))
+             for path, (fstype, remote) in sorted(mounts.items())]
     memory = psutil.virtual_memory()
     return {
         'cpu': {'percent': cpu, 'count': psutil.cpu_count()},
         'memory': _fields(memory, 'total', 'available', 'percent') | {'used': memory.total - memory.available},
         'disk': disk_usage(state_path),  # Compatibility with the original /api/system.
-        'disks': disks, 'network': network, 'load': list(os.getloadavg()),
+        'disks': disks, 'network': network, 'load': _load_average(),
         'uptime_seconds': max(0, int(time.time() - psutil.boot_time())),
-        'platform': os.uname().sysname,
-        'processes': {'by_cpu': by_cpu[:12], 'by_memory': by_memory[:12]},
-        'services': {'system': _services(), 'user': _services(user=True)},
+        'platform': system,
+        'processes': {'by_cpu': by_cpu[:12], 'by_memory': by_memory[:12],
+                      'hermes': [row for row in by_cpu if row['is_hermes']][:24]},
+        'services': {'system': _services(system), 'user': _services(system, user=True)},
         'sampled_at': int(time.time()),
     }
 
@@ -194,6 +262,18 @@ def _model(value):
     return value
 
 
+def _absolute_path(value):
+    # Hermes databases can have been moved between hosts. Normalize by saved
+    # path syntax, not the OS MyPlace happens to be running on.
+    if not isinstance(value, str):
+        return None
+    if ntpath.splitdrive(value)[0] and ntpath.isabs(value):
+        return ntpath.normcase(ntpath.normpath(value)), '\\'
+    if value.startswith('/'):
+        return posixpath.normpath(value), '/'
+    return None
+
+
 def _project_index(location):
     if not location:
         return {}, [], 'not_configured'
@@ -216,9 +296,9 @@ def _project_index(location):
     active = {p['id'] for p in projects if not p['archived']}
     paths = [(p['id'], p['primary_path']) for p in projects]
     paths.extend((item['project_id'], item['path']) for item in folders)
-    normalized = [(posixpath.normpath(path), key) for key, path in paths if key in active and key in names
-                  and isinstance(path, str) and path.startswith('/')]
-    normalized.sort(key=lambda pair: (-len(pair[0]), pair[0], names[pair[1]]))
+    normalized = [(path, separator, key) for key, raw in paths if key in active and key in names
+                  for parsed in (_absolute_path(raw),) if parsed for path, separator in (parsed,)]
+    normalized.sort(key=lambda entry: (-len(entry[0]), entry[0], names[entry[2]]))
     return names, normalized, 'ok'
 
 
@@ -226,13 +306,15 @@ def _project(row, names, roots):
     project, cwd, repo = row['project_id'], row['cwd'], row['git_repo_root']
     if isinstance(project, str) and project:
         return names.get(project) or f'Project {_tag(project)}'
-    if isinstance(cwd, str) and cwd.startswith('/'):
-        cwd = posixpath.normpath(cwd)
-        for path, key in roots:
-            if cwd == path or cwd.startswith(path.rstrip('/') + '/'):
+    current = _absolute_path(cwd)
+    if current is not None:
+        cwd, separator = current
+        for path, root_sep, key in roots:
+            if separator == root_sep and (cwd == path or cwd.startswith(path.rstrip(separator) + separator)):
                 return names[key]
-    if isinstance(repo, str) and repo.startswith('/'):
-        return f'Repo {_tag(posixpath.normpath(repo))}'
+    normalized_repo = _absolute_path(repo)
+    if normalized_repo is not None:
+        return f'Repo {_tag(normalized_repo[0])}'
     return 'Unassigned'
 
 
@@ -457,9 +539,23 @@ def collect_agents(env=None, *, now=None, days=30):
     }
 
 
-def create_router(store, plugin_dir, *, metrics=collect_system, agents=collect_agents):
+def _hermes_usage_sources(env, installation):
+    source = dict(env)
+    profile = installation.active
+    if not source.get('MYPLACE_HERMES_STATE_DB') and profile is not None:
+        state = profile.home / 'state.db'
+        if state.is_file() and not state.is_symlink():
+            source['MYPLACE_HERMES_STATE_DB'] = str(state)
+            projects = profile.home / 'projects.db'
+            if not source.get('MYPLACE_HERMES_PROJECTS_DB') and projects.is_file() and not projects.is_symlink():
+                source['MYPLACE_HERMES_PROJECTS_DB'] = str(projects)
+    return source
+
+
+def create_router(store, plugin_dir, *, metrics=collect_system, agents=collect_agents, env=None):
     """Use the app's installation snapshots, not the catalogue, to grant access."""
     router = APIRouter(prefix='/api')
+    env = os.environ if env is None else env
 
     def require_tab(key):
         with store.session() as db:
@@ -467,8 +563,20 @@ def create_router(store, plugin_dir, *, metrics=collect_system, agents=collect_a
         available = manifest or disk_catalog(plugin_dir).get(key)
         if not available or available['kind'] != key:
             raise HTTPException(404, 'Unknown tab')
-        if not enabled:
+        if not manifest or not enabled:
             raise HTTPException(409, f'Install and enable {key.title()} to access telemetry')
+
+    def opted_in():
+        # Older stores and incomplete setups default closed. Only literal true
+        # may grant access; selecting the tab is not consent to read Hermes.
+        consent = getattr(store, 'hermes_opted_in', None)
+        return callable(consent) and store.setup_completed() is True and consent() is True
+
+    def require_hermes():
+        require_tab('agents')
+        if not opted_in():
+            raise HTTPException(409, 'Opt in to local Hermes telemetry in MyPlace setup',
+                                headers={'Cache-Control': 'no-store'})
 
     @router.get('/system')
     def system(response: Response):
@@ -476,19 +584,37 @@ def create_router(store, plugin_dir, *, metrics=collect_system, agents=collect_a
         response.headers['Cache-Control'] = 'no-store'
         return metrics(store.path)
 
+    @router.get('/hermes/status')
+    def hermes_status(response: Response):
+        with store.session() as db:
+            manifest, enabled = installed(db, 'agents')
+        enabled = bool(enabled and manifest and manifest['kind'] == 'agents')
+        response.headers['Cache-Control'] = 'no-store'
+        return hermes_bridge.status(hermes_bridge.discover(env), enabled=enabled, opted_in=opted_in())
+
+    @router.get('/hermes/overview')
+    def hermes_overview(response: Response, days: int = Query(default=30, ge=1, le=90)):
+        require_hermes()
+        response.headers['Cache-Control'] = 'no-store'
+        found = hermes_bridge.resolve_active(hermes_bridge.discover(env))
+        return (hermes_bridge.status(found, enabled=True, opted_in=True) | hermes_bridge.inventory(found) | {"processes": _hermes_inventory()}
+                | agents(_hermes_usage_sources(env, found), days=days))
+
     @router.get('/agents/balances')
-    def balances():
-        require_tab('agents')
+    def balances(response: Response):
+        require_hermes()
+        response.headers['Cache-Control'] = 'no-store'
         # Never read the session database for a header refresh.
-        source = dict(os.environ)
+        source = dict(env)
         source.pop('MYPLACE_HERMES_STATE_DB', None)
         result = collect_agents(source)
         return {key: result[key] for key in ('allowances', 'credits', 'sampled_at')}
 
     @router.get('/agents')
     def agent_usage(response: Response, days: int = Query(default=30, ge=1, le=90)):
-        require_tab('agents')
+        require_hermes()
         response.headers['Cache-Control'] = 'no-store'
-        return agents(days=days)
+        found = hermes_bridge.resolve_active(hermes_bridge.discover(env))
+        return agents(_hermes_usage_sources(env, found), days=days)
 
     return router

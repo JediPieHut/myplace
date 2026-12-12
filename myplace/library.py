@@ -1,14 +1,13 @@
 """Shared, local Markdown library for the Ideas and Research tabs."""
 
 import argparse
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
 import re
 import sqlite3
-import stat
 import sys
 from uuid import uuid4
 
@@ -16,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from starlette.concurrency import run_in_threadpool
 
 from .registry import decode_object, disk_catalog
-from .store import installed
+from .store import installed, state_database
 
 KINDS = ('ideas', 'research')
 FORMATS = {'ideas': ('idea',), 'research': ('summary', 'report')}
@@ -274,13 +273,12 @@ def create_router(store, plugins):
 
 class _AgentStore:
     def __init__(self, path):
-        self.uri = path.as_uri()
+        self.path = path
 
     @contextmanager
     def session(self, *, write=False):
         # Never create or migrate a core database from the CLI.
-        mode = 'rw' if write else 'ro'
-        with closing(sqlite3.connect(f'{self.uri}?mode={mode}', uri=True)) as db, db:
+        with state_database(self.path, read_only=not write, private=True) as db:
             db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
             yield db
 
@@ -289,14 +287,7 @@ def _agent_store():
     directory = os.environ.get(AGENT_DIR)
     if not directory or not Path(directory).is_absolute():
         raise ValueError(f'Set {AGENT_DIR} to the absolute path of an existing MyPlace state directory')
-    path = Path(directory)
-    folder = path.lstat()
-    database = (path / 'state.sqlite3').lstat()
-    if (not stat.S_ISDIR(folder.st_mode) or not stat.S_ISREG(database.st_mode)
-            or folder.st_uid != os.getuid() or database.st_uid != os.getuid()
-            or folder.st_mode & 0o022 or database.st_mode & 0o077):
-        raise ValueError('Use a state directory and private database owned by the current user, without symlinks')
-    return _AgentStore(path / 'state.sqlite3')
+    return _AgentStore(Path(directory) / 'state.sqlite3')
 
 
 def main(argv=None):

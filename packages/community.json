@@ -8,6 +8,14 @@
       "kind": "tracker",
       "file": "garden.json",
       "sha256": "45cef0bb27242db6b21e40c3249cf08d318e8140d334fb4ad5a65f68982adb19"
+    },
+    {
+      "id": "camera-prices",
+      "name": "Camera prices",
+      "description": "Compare fictional camera listings to a budget, then publish results from your own Hermes.",
+      "kind": "tool",
+      "file": "camera-prices.tool.json",
+      "sha256": "dbafc4be82934fed10909969f7543906ddcfc14b73d239f8a31398114ebfeaec"
     }
   ]
 }

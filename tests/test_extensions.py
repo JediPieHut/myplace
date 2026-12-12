@@ -11,6 +11,7 @@ from zipfile import ZipFile
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from _filesystem_links import directory_link, file_link
 
 ROOT = Path(__file__).resolve().parents[1]
 RENDERERS = {
@@ -102,7 +103,7 @@ class ExtensionTests(unittest.TestCase):
         extensions.activate('ideas', digest)
         self.assertEqual(self.client.get(frame_url).content, frame.content)
 
-    def test_extra_or_symlink_source_files_fail_closed(self):
+    def test_extra_source_files_fail_closed(self):
         from myplace.extensions import pack_directory
 
         raw = self.client.get('/api/extensions/ideas/source.zip').content
@@ -112,9 +113,16 @@ class ExtensionTests(unittest.TestCase):
         (source / 'credentials.txt').touch()
         with self.assertRaises(ValueError):
             pack_directory(source)
-        (source / 'credentials.txt').unlink()
+
+    def test_symlink_source_files_fail_closed(self):
+        from myplace.extensions import pack_directory
+
+        raw = self.client.get('/api/extensions/ideas/source.zip').content
+        source = self.root / 'work'
+        with ZipFile(io.BytesIO(raw)) as archive:
+            archive.extractall(source)
         (source / 'plugin.js').unlink()
-        (source / 'plugin.js').symlink_to(ROOT / 'static' / 'app.js')
+        file_link(self, source / 'plugin.js', ROOT / 'static' / 'app.js')
         with self.assertRaises(ValueError):
             pack_directory(source)
 
@@ -138,14 +146,14 @@ class ExtensionTests(unittest.TestCase):
         (source / 'paycycle' / 'unused.js').unlink()
         real = source / 'paycycle'
         moved = real.rename(self.root / 'paycycle-copy')
-        real.symlink_to(moved, target_is_directory=True)
+        directory_link(real, moved)
         with self.assertRaises(ValueError):
             pack_directory(source)
 
     def test_bundled_community_index_verifies_real_tracker(self):
         index = self.client.get('/api/extensions/community').json()
         self.assertEqual(index['schema'], 1)
-        entry, = index['entries']
+        entry = next(row for row in index['entries'] if row['kind'] == 'tracker')
         response = self.client.get(entry['path'])
         self.assertEqual(hashlib.sha256(response.content).hexdigest(), entry['sha256'])
         self.assertEqual(response.json()['id'], entry['id'])

@@ -56,3 +56,16 @@
 .myplace-telemetry tbody tr:last-child :is(th, td) { border-bottom: 0; }
 .myplace-telemetry .mt-services summary { cursor: pointer; min-height: 2.625rem; padding: .5rem .3rem; }
 .myplace-telemetry .mt-services .mt-scroll { max-height: 24rem; }
+.mt-hermes-intro { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.mt-connection { font-size: .85rem; color: var(--muted); font-weight: 650; }
+.mt-connection::before { content: ''; display: inline-block; width: .55rem; height: .55rem; margin-inline-end: .45rem; border: 1px solid currentColor; border-radius: 50%; }
+.mt-connection[data-connected="true"]::before { color: var(--ok); background: currentColor; }
+.mt-hermes-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: .875rem; align-items: start; }
+.mt-hermes-panels .mt-scroll { max-height: 19rem; }
+.myplace-telemetry .mt-hermes-panels th { overflow-wrap: normal; }
+.myplace-telemetry .mt-hermes-panels td { overflow-wrap: break-word; }
+.myplace-telemetry .mt-hermes-panels tbody th { overflow-wrap: anywhere; }
+.mt-build { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+.mt-hermes-usage > summary { cursor: pointer; font-weight: 650; }
+.mt-hermes-usage[open] > summary { margin-bottom: .85rem; }
+.mt-hermes-usage > .mt-cards { margin-bottom: .85rem; }

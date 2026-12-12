@@ -1,5 +1,5 @@
 from contextlib import nullcontext
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import json
@@ -20,11 +20,14 @@ class TelemetryTests(unittest.TestCase):
             store = Mock()
             store.path = Path(tmp)
             store.session.side_effect = nullcontext
+            store.setup_completed.return_value = True
+            store.hermes_opted_in.return_value = True
             metrics, agents = Mock(return_value={"sample": True}), Mock(return_value={"status": "off"})
             app = FastAPI()
             with patch('myplace.telemetry.installed') as installed, patch('myplace.telemetry.disk_catalog') as catalog:
                 catalog.return_value = {key: {'kind': key} for key in ('system', 'agents')}
-                app.include_router(create_router(store, Path(tmp), metrics=metrics, agents=agents))
+                app.include_router(create_router(store, Path(tmp), metrics=metrics, agents=agents,
+                                                 env={'MYPLACE_HERMES_HOME': tmp}))
                 with TestClient(app) as client:
                     for key, collector in (('system', metrics), ('agents', agents)):
                         with self.subTest(tab=key):
@@ -42,6 +45,62 @@ class TelemetryTests(unittest.TestCase):
                             collector.assert_called_once()
                             self.assertEqual(client.post(f'/api/{key}').status_code, 405)
 
+    def test_hermes_detection_precedes_consent_and_all_reads_require_it(self):
+        from myplace.telemetry import create_router
+
+        with TemporaryDirectory() as tmp:
+            state = Path(tmp) / 'state.db'
+            with sqlite3.connect(state) as db:
+                db.executescript('''
+                    CREATE TABLE sessions (id TEXT PRIMARY KEY, model TEXT, started_at REAL,
+                        input_tokens INTEGER, output_tokens INTEGER, hidden INTEGER, title TEXT);
+                    INSERT INTO sessions VALUES ('private-id', 'sample-model', unixepoch('now'), 5, 2, 0, 'private-title');
+                ''')
+            db.close()
+            store = Mock()
+            store.session.side_effect = nullcontext
+            store.path = Path(tmp)
+            app = FastAPI()
+            app.include_router(create_router(store, Path(tmp), env={'MYPLACE_HERMES_HOME': tmp}))
+            paths = ('/api/hermes/overview', '/api/agents', '/api/agents/balances')
+            with TestClient(app) as client, patch('myplace.telemetry.installed') as installed, \
+                 patch('myplace.telemetry.disk_catalog', return_value={'agents': {'kind': 'agents'}}):
+                with patch('myplace.telemetry._read_db', side_effect=AssertionError('Consent required')), \
+                     patch('pathlib.Path.open', side_effect=AssertionError('Consent required')):
+                    for completed, opted_in, enabled in ((False, False, False), (False, True, True),
+                                                         (True, False, True), (True, True, False)):
+                        installed.return_value = ({'kind': 'agents'}, enabled)
+                        store.setup_completed.return_value = completed
+                        store.hermes_opted_in.return_value = opted_in
+                        summary = client.get('/api/hermes/status')
+                        self.assertEqual(summary.status_code, 200)
+                        self.assertEqual(summary.headers['cache-control'], 'no-store')
+                        self.assertTrue(summary.json()['detected'])
+                        self.assertEqual(summary.json()['enabled'], enabled)
+                        self.assertEqual(summary.json()['opted_in'], completed and opted_in)
+                        self.assertEqual(summary.json()['status'], 'detected')
+                        for path in paths:
+                            self.assertEqual(client.get(path).status_code, 409)
+                installed.return_value = ({'kind': 'agents'}, True)
+                result = client.get('/api/hermes/overview?days=7')
+                self.assertEqual(result.status_code, 200)
+                self.assertEqual(result.headers['cache-control'], 'no-store')
+                self.assertEqual(result.json()['status'], 'connected')
+                self.assertEqual(result.json()['usage']['days'], 7)
+                self.assertEqual(result.json()['usage']['totals']['sessions'], 1)
+                self.assertEqual(result.json()['usage']['models'][0]['model'], 'sample-model')
+                self.assertEqual(result.json()['agents']['items'][0]['name'], 'default')
+                self.assertNotIn('private-', result.text)
+                self.assertNotIn(tmp, result.text)
+                self.assertEqual(client.get('/api/agents').json()['usage']['totals']['sessions'], 1)
+                with patch('myplace.telemetry._read_db', side_effect=AssertionError('No session query for balances')):
+                    balances = client.get('/api/agents/balances')
+                    self.assertEqual(balances.status_code, 200)
+                    self.assertEqual(balances.headers['cache-control'], 'no-store')
+                    self.assertNotIn('usage', balances.json())
+                self.assertEqual(client.get('/api/hermes/overview?days=0').status_code, 422)
+                self.assertEqual(client.post('/api/hermes/overview').status_code, 405)
+
     def test_system_samples_deltas_and_exposes_only_selected_metadata(self):
         from myplace.telemetry import collect_system
 
@@ -49,11 +108,12 @@ class TelemetryTests(unittest.TestCase):
                  SimpleNamespace(mountpoint='/media/sample', fstype='ext4')]
         ram = SimpleNamespace(total=100, available=40, used=52, percent=60)
         disk = SimpleNamespace(total=100, used=75, free=25, percent=75)
-        before = {1: (1, 2, 20, 'one'), 2: (1, 5, 95, 'two')}
-        after = {1: (1, 2.5, 20, 'one'), 2: (1, 5.2, 95, 'two'), 3: (1, 80, 10, 'new')}
+        before = {1: (1, 2, 20, 'one', True), 2: (1, 5, 95, 'two', False)}
+        after = {1: (1, 2.5, 20, 'one', True), 2: (1, 5.2, 95, 'two', False), 3: (1, 80, 10, 'new', False)}
         unit = {'unit': 'demo@private-instance.service', 'active': 'active', 'sub': 'running',
                 'load': 'loaded', 'description': 'private-description'}
-        with patch('myplace.telemetry.psutil') as ps, patch('myplace.telemetry._processes', side_effect=(before, after)), \
+        with patch('myplace.telemetry.platform.system', return_value='Linux'), \
+             patch('myplace.telemetry.psutil') as ps, patch('myplace.telemetry._processes', side_effect=(before, after)), \
              patch('myplace.telemetry.time.monotonic', side_effect=(10, 10, 11, 11)), \
              patch('myplace.telemetry.shutil.which', return_value='/usr/bin/systemctl'), \
              patch('myplace.telemetry.subprocess.run') as run:
@@ -74,10 +134,63 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual(result['processes']['by_cpu'][0]['pid'], 1)
         self.assertIsNone(next(row for row in result['processes']['by_cpu'] if row['pid'] == 3)['cpu_percent'])
         self.assertEqual(result['processes']['by_memory'][0]['pid'], 2)
+        self.assertEqual(result['processes']['hermes'], [result['processes']['by_cpu'][0]])
+        self.assertTrue(result['processes']['hermes'][0]['is_hermes'])
         self.assertEqual(result['services']['system']['units'][0]['name'], 'demo@….service')
         self.assertEqual(result['services']['user']['status'], 'unavailable')
         self.assertNotIn('private-', json.dumps(result))
         self.assertNotIn('secret-option', json.dumps(result))
+
+    def test_windows_and_macos_metrics_do_not_assume_linux(self):
+        from myplace.telemetry import collect_system
+
+        for system, state, root, load in (
+            ('Windows', PureWindowsPath('D:/fixture/state'), 'D:\\', None),
+            ('Darwin', Path('/fixture/state'), '/', [1.0, 2.0, 3.0]),
+        ):
+            with self.subTest(system=system), patch('myplace.telemetry.platform.system', return_value=system), \
+                 patch('myplace.telemetry.os.getloadavg', create=True, side_effect=(
+                     OSError() if load is None else None), return_value=load), \
+                 patch('myplace.telemetry.psutil') as ps, patch('myplace.telemetry.subprocess.run') as run:
+                ps.process_iter.return_value = []
+                ps.disk_partitions.return_value = []
+                ps.net_io_counters.return_value = None
+                ps.virtual_memory.return_value = SimpleNamespace(total=100, available=40, percent=60)
+                ps.boot_time.return_value = 1000
+                result = collect_system(state)
+                self.assertEqual(result['platform'], system)
+                self.assertEqual(result['load'], load)
+                self.assertEqual(result['network'], [])
+                self.assertEqual([disk['mount'] for disk in result['disks']], [root])
+                self.assertEqual(result['services']['system']['status'], 'unavailable')
+                run.assert_not_called()
+
+    def test_hermes_process_classification_uses_only_known_launch_signatures(self):
+        from myplace.telemetry import _processes
+
+        signatures = [
+            ('/usr/bin/python3.13', ['python', '-m', 'hermes_cli.main', 'gateway', 'private-arg'], True),
+            (r'C:\Apps\Hermes Agent.exe', [], True),
+            ('/usr/bin/python3', ['python', '-m', 'another_app', 'hermes'], False),
+            ('/usr/bin/node', ['node', '/srv/unrelated/cli.js', 'hermes'], False),
+            ('/usr/bin/python3', ['python', '/opt/hermes-agent/hermes_cli/main.py', 'private-arg'], True),
+            ('/usr/bin/python3', ['python', '/private-work/hermes_cli/main.py'], False),
+        ]
+        processes = []
+        for pid, (exe, args, _) in enumerate(signatures):
+            process = Mock(pid=pid)
+            process.oneshot.side_effect = nullcontext
+            process.exe.return_value = exe
+            process.cmdline.return_value = args
+            process.cpu_times.return_value = SimpleNamespace(user=1, system=2)
+            process.memory_info.return_value = SimpleNamespace(rss=5000)
+            process.create_time.return_value = 1000
+            processes.append(process)
+        with patch('myplace.telemetry.psutil.process_iter', return_value=processes):
+            result = _processes()
+        self.assertEqual([row[-1] for row in result.values()], [known for _, _, known in signatures])
+        self.assertNotIn('private-', json.dumps(result))
+        processes[1].cmdline.assert_not_called()
 
     def test_hermes_usage_reads_wal_groups_projects_and_models_without_double_counting(self):
         from myplace.telemetry import collect_agents
@@ -130,6 +243,26 @@ class TelemetryTests(unittest.TestCase):
         self.assertIsNone(models['second']['actual_cost_usd'])
         self.assertEqual(usage['sessions'][0]['models'], ['first', 'second'])
         self.assertNotIn('private-', json.dumps(result))
+
+    def test_usage_matches_windows_project_paths_case_insensitively(self):
+        from myplace.telemetry import collect_agents
+
+        with TemporaryDirectory() as tmp:
+            state = Path(tmp) / 'state.db'
+            projects = Path(tmp) / 'projects.db'
+            with sqlite3.connect(state) as db:
+                db.execute('CREATE TABLE sessions (id TEXT, model TEXT, started_at REAL, input_tokens INTEGER, cwd TEXT)')
+                db.execute('INSERT INTO sessions VALUES (?, ?, ?, ?, ?)',
+                           ('sample-id', 'sample-model', 1000, 5, r'C:\PRIVATE-FOLDER\Example\Subfolder'))
+            db.close()
+            with sqlite3.connect(projects) as db:
+                db.execute('CREATE TABLE projects (id TEXT, slug TEXT, primary_path TEXT)')
+                db.execute('INSERT INTO projects VALUES (?, ?, ?)', ('p_sample', 'sample', 'c:/private-folder/example'))
+            db.close()
+            usage = collect_agents({'MYPLACE_HERMES_STATE_DB': str(state),
+                                    'MYPLACE_HERMES_PROJECTS_DB': str(projects)}, now=1001)['usage']
+        self.assertEqual(usage['sessions'][0]['project'], 'sample')
+        self.assertNotIn('private-folder', json.dumps(usage).lower())
 
     def test_usage_redacts_model_paths_before_grouping_without_losing_usage(self):
         from myplace.telemetry import collect_agents

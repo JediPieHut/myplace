@@ -10,7 +10,6 @@ import logging
 import os
 import re
 import sqlite3
-import stat
 from statistics import median
 from threading import Event, Lock
 import time
@@ -22,6 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 from starlette.concurrency import run_in_threadpool
 
+from ._local_files import open_regular
 from .registry import decode_object, disk_catalog, encode
 from .store import installed, read_data, replace_data
 
@@ -151,10 +151,7 @@ def compare_prices(rows, *, currency, query='', condition='any', country='', loc
 
 
 def _read_feed(path):
-    flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
-    with os.fdopen(os.open(os.path.expanduser(path), flags), 'rb') as feed:
-        if not stat.S_ISREG(os.fstat(feed.fileno()).st_mode):
-            raise ValueError('Expected a regular file')
+    with open_regular(path) as feed:
         body = feed.read(_MAX_BODY + 1)
     if len(body) > _MAX_BODY:
         raise ValueError('Feed exceeds size limit')

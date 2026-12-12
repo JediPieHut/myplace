@@ -1,21 +1,14 @@
-# System and Agents telemetry
-
-## Integrate with MyPlace
-
-- Include the router in `create_app`: `from .telemetry import create_router as telemetry_router`, then `app.include_router(telemetry_router(store, plugins))`. Remove the original `/api/system` handler so it does not shadow the new route. The new response retains the original CPU, memory, state-volume disk, load, uptime and platform fields.
-- Load `/static/telemetry.css` and `/static/telemetry.js` from the shell. After the shell's installed/enabled check, route the built-in `system` and `agents` tabs to `window.MyPlaceTelemetry.mount(root, tab, context)` before the generic tracker/tool branches. Pass the shell's route `AbortSignal` and header `actions` element. The signal cancels requests and polling on navigation. `mount` also returns a cleanup function.
-- Register `agents` as a first-party kind and ship `id: agents, kind: agents`. Keep it out of the community import allowlist. If upgrading an old `agents` tracker installation, migrate or reinstall its manifest through the app and preserve the enabled flag if migrating. Keep any existing tracker data separate from telemetry. The telemetry API rejects tracker snapshots, even if they have the `agents` ID.
-- Keep the existing loopback binding and Host/Origin checks. Both endpoints require the matching installed and enabled snapshot. Known tabs that are not enabled return `409`; unknown or wrong-kind tabs return `404`. The catalogue cannot grant access. Do not mount these routes on a public server.
+# Hermes activity and system monitoring
 
 ## System
 
-`GET /api/system` samples CPU and RAM, mounted disk capacity, per-interface byte rates and totals, top processes by CPU and resident memory, and loaded systemd services in system and user scope. The tab refreshes every five seconds while visible. Process CPU can exceed 100% across multiple cores. A dash means a value could not be measured, for example if a process appeared between samples. If a service manager isn't reachable, its panel says so.
+`GET /api/system` samples CPU and RAM, mounted disk capacity, per-interface byte rates and totals, top processes by CPU and resident memory, and systemd services on Linux where available. The tab refreshes every five seconds while visible. Process CPU can exceed 100% across multiple cores. A dash means a value could not be measured, for example if a process appeared between samples. If a service manager isn't reachable, its panel says so.
 
 Disk usage covers the filesystems reported by psutil's non-pseudo mount list, plus `/`. Known network filesystems in that list show no capacity rather than probing a remote mount. The process view uses PIDs and executable basenames, not arguments, environments, usernames or full paths. Network rows omit IP and MAC addresses. Disk rows omit device sources and mount options. Service rows omit descriptions, commands, logs and configuration, and mask systemd template instance names. Mount points, interface names, executable basenames and service names are still host metadata. A container reports what its namespace can see, not necessarily the host.
 
 ## Agents setup
 
-Nothing is discovered automatically. Set only the variables for sources you want to expose in the MyPlace server's private environment. Use absolute paths to trusted local files outside this repository. Leave variables unset to turn a source off.
+Run MyPlace as the same user as Hermes. For a specific profile, start it with that profile’s `HERMES_HOME`. Use the following overrides for a nonstandard database location or additional balance sources. Keep credentials and snapshots outside the checkout.
 
 | Variable | Source |
 | --- | --- |

@@ -51,7 +51,7 @@
       if (!id(entry?.id) || seen.has(entry.id) || !checksum(entry.sha256) ||
           typeof entry.name !== 'string' || !entry.name.trim() || entry.name.length > 100 ||
           typeof entry.description !== 'string' || entry.description.length > 1000 ||
-          !['tracker', 'source'].includes(entry.kind) ||
+          !['tracker', 'source', 'tool'].includes(entry.kind) ||
           typeof entry.file !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/.test(entry.file) ||
           !entry.file.endsWith(entry.kind === 'source' ? '.zip' : '.json')) {
         throw new Error('The index has an invalid entry or a duplicate tab ID.');
@@ -103,6 +103,11 @@
     if (entry.kind === 'tracker') {
       const manifest = decode(bytes);
       if (manifest?.kind !== 'tracker' || manifest.id !== entry.id) throw new Error('The file is not the tracker listed in the index.');
+    } else if (entry.kind === 'tool') {
+      const pkg = decode(bytes);
+      if (pkg?.format !== 'myplace-tool' || pkg.definition?.id !== entry.id) {
+        throw new Error('The file is not the tool listed in the index.');
+      }
     }
   }
 
@@ -119,14 +124,20 @@
     const checksumLabel = el('code', entry.sha256, 'ext-digest');
     const actions = el('div', null, 'actions');
     const local = !load;
-    let verified;
+    const downloads = el('div', null, 'actions');
+    const review = el('div');
     const chooser = el('input');
     chooser.type = 'file';
     chooser.accept = entry.kind === 'source' ? '.zip' : '.json';
+    chooser.addEventListener('change', () => {
+      status.textContent = '';
+      downloads.replaceChildren();
+      review.replaceChildren();
+    });
     const verifyButton = button(local ? 'Verify selected file' : 'Fetch and verify', async () => {
-      verified?.remove();
-      verified = undefined;
-      verifyButton.disabled = true;
+      downloads.replaceChildren();
+      review.replaceChildren();
+      verifyButton.disabled = chooser.disabled = true;
       status.textContent = 'Checking SHA-256…';
       try {
         if (local && chooser.files[0]?.name !== entry.file) throw new Error(`Choose ${entry.file}.`);
@@ -135,13 +146,29 @@
         if (!card.isConnected) return;
         status.textContent = entry.kind === 'tracker'
           ? 'Hash matches. Save and review the JSON, then use Import tracker.'
-          : 'Hash matches. Save and review the source. It has not been installed or run.';
-        verified = button('Download verified file', () => download(bytes, entry));
-        actions.append(verified);
+          : entry.kind === 'tool'
+            ? 'Hash matches. Review the tool before importing.'
+            : 'Hash matches. Save and review the source. It has not been installed or run.';
+        downloads.append(button('Download verified file', () => download(bytes, entry)));
+        if (entry.kind === 'tool') {
+          const reviewButton = button('Review tool package', async () => {
+            reviewButton.disabled = true;
+            const preview = el('div');
+            review.replaceChildren(preview);
+            try {
+              if (!window.MyPlaceHermesTools) throw new Error('Tool import is unavailable.');
+              await window.MyPlaceHermesTools.review(preview, bytes);
+            } catch (error) {
+              preview.append(el('p', error.message || 'Could not review this package.', 'muted'));
+              reviewButton.disabled = false;
+            }
+          });
+          downloads.append(reviewButton);
+        }
       } catch (error) {
         status.textContent = error.message || 'Could not verify this file.';
       } finally {
-        verifyButton.disabled = false;
+        verifyButton.disabled = chooser.disabled = false;
       }
     });
     card.append(el('h3', entry.name), el('p', entry.description, 'muted'), checksumLabel);
@@ -151,7 +178,7 @@
       card.append(label);
     }
     actions.append(verifyButton);
-    card.append(actions, status);
+    card.append(actions, status, downloads, review);
     return card;
   }
 
@@ -196,9 +223,11 @@
     const intro = view.querySelector('.market-community');
     panel.append(el(intro ? 'h3' : 'h2', 'Browse a community index'),
       el('p', 'Nothing is fetched until you choose an index. GitHub receives requests only when you use its fetch buttons. A matching hash checks the file against the index, not its author.', 'muted'),
-      button('Browse bundled example', () => browse(async () => decode(await responseBytes(`${base}/community`)), entry => {
-        if (entry.file !== 'garden.json' || entry.kind !== 'tracker') throw new Error('Unknown bundled example.');
-        return responseBytes(`${base}/community/garden.json`);
+      button('Browse bundled examples', () => browse(async () => decode(await responseBytes(`${base}/community`)), entry => {
+        const bundled = (entry.kind === 'tracker' && entry.file === 'garden.json') ||
+          (entry.kind === 'tool' && entry.file === 'camera-prices.tool.json');
+        if (!bundled) throw new Error('Unknown bundled example.');
+        return responseBytes(`${base}/community/${entry.file}`);
       })), local, hosted, status, output);
     if (intro) intro.after(panel);
     else view.append(panel);

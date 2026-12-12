@@ -66,9 +66,9 @@ def check_id(key):
 
 def create_app(plugin_dir=None, static_dir=None, state_dir=None):
     assets = asset_root()
-    plugins = Path(plugin_dir or os.environ.get("MYPLACE_PLUGIN_DIR") or assets / "plugins").expanduser().resolve()
+    plugins = Path(plugin_dir or os.environ.get("MYPLACE_PLUGIN_DIR") or assets / "plugins").expanduser().absolute()
     static = Path(static_dir or assets / "static").expanduser().resolve()
-    store = Store(Path(state_dir or os.environ.get("MYPLACE_DATA_DIR") or default_state_dir()).expanduser().resolve())
+    store = Store(Path(state_dir or os.environ.get("MYPLACE_DATA_DIR") or default_state_dir()).expanduser().absolute())
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -113,15 +113,16 @@ def create_app(plugin_dir=None, static_dir=None, state_dir=None):
 
     @app.get("/api/setup")
     def get_setup():
-        return {"completed": store.setup_completed()}
+        return store.setup_state()
 
     @app.put("/api/setup")
     async def put_setup(request: Request):
         body = await read_json(request, MANIFEST_LIMIT)
-        if body.keys() != {"completed"} or body["completed"] is not True:
-            raise HTTPException(422, 'Expected {"completed": true}')
-        await run_in_threadpool(store.complete_setup)
-        return {"completed": True}
+        if (body.keys() - {'completed', 'hermes_opt_in'} or body.get('completed') is not True
+                or type(body.get('hermes_opt_in', False)) is not bool):
+            raise HTTPException(422, 'Expected completed: true and optional hermes_opt_in boolean')
+        await run_in_threadpool(store.complete_setup, body.get('hermes_opt_in'))
+        return await run_in_threadpool(store.setup_state)
 
     @app.get("/api/tabs/{key}/manifest")
     def download_manifest(key: str):
@@ -175,6 +176,8 @@ def create_app(plugin_dir=None, static_dir=None, state_dir=None):
                 db.execute("UPDATE installed SET enabled = 0 WHERE id = ?", (key,))
                 enabled = False
             elif action == "uninstall" and manifest is not None:
+                if key == 'agents':
+                    db.execute('UPDATE setup SET hermes_opt_in = 0 WHERE id = 1')
                 db.execute("DELETE FROM installed WHERE id = ?", (key,))
                 return tab_entry(available or manifest)
             return tab_entry(available, manifest, enabled)
@@ -213,8 +216,8 @@ def create_app(plugin_dir=None, static_dir=None, state_dir=None):
 
     from .extensions import extension_router
     from .telemetry import create_router as telemetry_router
-    from . import gaming, library, life, media, watches
-    for module in (gaming, library, life, media, watches):
+    from . import gaming, library, life, media, tools, watches
+    for module in (gaming, library, life, media, tools, watches):
         app.include_router(module.create_router(store, plugins))
     app.include_router(telemetry_router(store, plugins))
     app.include_router(extension_router(assets, static, store.path))

@@ -8,10 +8,12 @@
   <title>MyPlace</title>
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/tools.css">
+  <link rel="stylesheet" href="/static/hermes-tools.css">
   <link rel="stylesheet" href="/static/tracker.css">
   <link rel="stylesheet" href="/static/extensions.css">
   <script defer src="/static/tracker.js"></script>
   <script defer src="/static/tools.js"></script>
+  <script defer src="/static/hermes-tools.js"></script>
   <script defer src="/static/extensions.js"></script>
   <link rel="stylesheet" href="/static/paycycle/budget.css">
   <link rel="stylesheet" href="/static/telemetry.css">
@@ -40,11 +42,11 @@
 
   </aside>
   <div class="shell">
-    <a class="button quiet" id="ai-balances" href="#agents" hidden></a>
+
     <header class="topbar">
       <div class="shell-actions">
         <button class="button quiet" id="open-setup" type="button" hidden>Setup</button>
-        <button class="button quiet" id="open-ai-guide" type="button">AI setup guide</button>
+        <button class="button quiet" id="open-ai-guide" type="button">Build a tab with Hermes</button>
       </div>
       <div class="theme-control"><label for="theme">Theme</label><select id="theme" autocomplete="off"><option value="aurora">Aurora</option><option value="midnight">Midnight</option><option value="daylight">Daylight</option></select></div>
     </header>
@@ -84,11 +86,11 @@
     <div class="actions" id="setup-actions"></div>
   </dialog>
   <dialog id="ai-guide-dialog" aria-labelledby="ai-guide-title" aria-describedby="ai-guide-description">
-    <h2 id="ai-guide-title">AI setup guide</h2>
-    <p id="ai-guide-description" class="muted">If you use an AI assistant that can read local files, open your MyPlace checkout in it. MyPlace does not connect to that assistant or send it any data.</p>
-    <p class="muted">The setup steps are in <code>README.md</code>. If you want to contribute changes, see <code>CONTRIBUTING.md</code>.</p>
-    <label class="field-label" for="ai-prompt">Prompt to paste into your assistant</label>
-    <textarea id="ai-prompt" readonly rows="5">Read README.md in my MyPlace checkout and walk me through local setup. If I ask to change the code, read CONTRIBUTING.md first. Ask before running commands or changing files, and do not read my saved MyPlace data.</textarea>
+    <h2 id="ai-guide-title">Build a tab with Hermes</h2>
+    <p id="ai-guide-description" class="muted">Copy this prompt into a Hermes session that can access your MyPlace checkout. MyPlace does not send the prompt for you.</p>
+    <p class="muted">After Hermes installs your tool, reload MyPlace. Open it from the workspace or download its package from Your tools in the Marketplace.</p>
+    <label class="field-label" for="ai-prompt">Prompt for Hermes</label>
+    <textarea id="ai-prompt" readonly rows="7">Help me build a custom tab for MyPlace. Ask what I want to see in the tab and where its data will come from. Read README.md and check `python -m myplace.tools --help` in my MyPlace checkout. Design the tool and show me a preview with fictional data. Ask before installing it or publishing results to my MyPlace data directory. Keep credentials and private results out of any package you export.</textarea>
     <p class="form-feedback muted" id="ai-guide-feedback" role="status"></p>
     <div class="actions"><button class="button primary" id="copy-ai-prompt" type="button">Copy prompt</button><button class="button" id="close-ai-guide" type="button" autofocus>Close</button></div>
   </dialog>

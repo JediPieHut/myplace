@@ -7,6 +7,7 @@
   const clock = new Intl.DateTimeFormat(undefined, {timeStyle: 'medium'});
   const show = (value, format = num) => Number.isFinite(value) ? format.format(value) : '—';
   const timestamp = (value, format = date) => Number.isFinite(value) ? format.format(value * 1000) : '—';
+  const dateValue = (value) => typeof value === 'string' ? timestamp(Date.parse(value) / 1000) : timestamp(value);
   const percent = (value) => Number.isFinite(value) ? `${show(value)}%` : '—';
   const bytes = (value) => {
     if (!Number.isFinite(value) || value < 0) return '—';
@@ -94,7 +95,7 @@
     cards.append(
       card('CPU', percent(cpu.percent), `${show(cpu.count)} logical cores`, cpu.percent),
       card('RAM', percent(memory.percent), `${bytes(memory.used)} of ${bytes(memory.total)} used`, memory.percent),
-      card('Load average', value.load.map((n) => show(n)).join(' / '), '1, 5 and 15 minutes'),
+      card('Load average', value.load?.map((n) => show(n)).join(' / ') ?? 'Unavailable', '1, 5 and 15 minutes'),
       card('Uptime', `${days ? `${show(days)}d ` : ''}${Math.floor(minutes % 1440 / 60)}h ${minutes % 60}m`, value.platform),
     );
     const disks = table('Disks by mount', ['Mount', 'Filesystem', 'Used', 'Free', 'Capacity', 'Used %'], value.disks.map(
@@ -107,13 +108,15 @@
     const processBox = el('div', 'mt-stack');
     let processTable;
     const renderProcesses = () => {
-      const rows = value.processes[state.processes].map((row) => [row.name || 'Unavailable', show(row.pid), percent(row.cpu_percent), bytes(row.rss_bytes)]);
+      const rows = (value.processes[state.processes] ?? []).map((row) => [row.name || 'Unavailable', show(row.pid), percent(row.cpu_percent), bytes(row.rss_bytes)]);
       const replacement = table('Top processes', ['Executable', 'PID', 'CPU', 'RAM (RSS)'], rows, 'No accessible processes.');
       if (processTable) processTable.replaceWith(replacement);
       else processBox.append(replacement);
       processTable = replacement;
     };
-    processBox.append(select('Rank by', [['by_cpu', 'CPU'], ['by_memory', 'Memory']], sort, (mode) => {
+    const ranks = [['by_cpu', 'CPU'], ['by_memory', 'Memory']];
+    if (Array.isArray(value.processes.hermes)) ranks.push(['hermes', 'Hermes only']);
+    processBox.append(select('Rank by', ranks, sort, (mode) => {
       state.processes = mode;
       renderProcesses();
     }));
@@ -223,10 +226,66 @@
     body.replaceChildren(cards, section('Usage breakdown', panel));
   }
 
+  function inventory(title, source, columns, row, empty) {
+    if (source?.status !== 'ok') return section(title, note(source?.status === 'not_configured' ? empty : 'Could not read this information.'));
+    return section(title, table(title, columns, source.items.map(row), empty));
+  }
+
+  function hermesView(body, data, state, context) {
+    const intro = el('div', 'mt-hermes-intro');
+    const status = el('p', 'mt-connection', data.status === 'connected' ? 'Connected to local Hermes' :
+      data.detected ? 'Hermes detected, but no readable profile is selected' : 'Local Hermes not detected');
+    status.dataset.connected = String(data.status === 'connected');
+    intro.append(status);
+    const usage = data.usage;
+    const counts = el('div', 'mt-cards');
+    const period = `Last ${usage.days} days`;
+    counts.append(
+      card('Running processes', data.processes?.status === 'ok' ? show(data.processes.count ?? data.processes.items.length) : 'Unavailable'),
+      card('Sessions started', usage.status === 'ok' ? show(usage.totals.sessions) : 'Unavailable', period),
+      card('Models used', usage.status === 'ok' ? show(usage.models.length) : 'Unavailable', period),
+      card('Skills found', data.skills?.status === 'ok' ? show(data.skills.items.length) : 'Unavailable'),
+    );
+    const panels = el('div', 'mt-hermes-panels');
+    panels.append(
+      inventory('Running Hermes processes', data.processes, ['Process', 'PID', 'CPU', 'RAM'],
+        (row) => [row.name, show(row.pid), percent(row.cpu_percent), bytes(row.rss_bytes)], 'No running Hermes processes found.'),
+      inventory('Scheduled work', data.cron, ['Schedule', 'Profile', 'State', 'Next run'],
+        (row) => [row.schedule, row.profile, row.enabled ? 'Enabled' : 'Inactive', dateValue(row.next_run_at)], 'No schedules found.'),
+      section('Recent sessions', usage.status === 'ok' ? table('Recent sessions', ['Session', 'Started', 'Project', 'Models'],
+        usage.sessions.slice(0, 10).map((row) => [row.session, timestamp(row.started_at), row.project, row.models.join(', ')]),
+        'No sessions started in this period.') : note('Session history is unavailable.')),
+      section('Models', usage.status === 'ok' ? table('Models', ['Model', 'Sessions'],
+        usage.models.map((row) => [row.model, show(row.sessions)]), 'No models recorded in this period.') : note('Model usage is unavailable.')),
+      inventory('Skills', data.skills, ['Skill', 'Profile'], (row) => [row.name, row.profile], 'No local skills found.'),
+      inventory('Profiles', data.agents, ['Profile', 'Selection'], (row) => [row.name, row.active ? 'Selected' : 'Not selected'], 'No Hermes profiles found.'),
+      inventory('Configured tools', data.tools, ['Tool', 'Profile', 'Type'],
+        (row) => [row.name, row.profile, row.kind === 'mcp' ? 'MCP' : 'Toolset'], 'No configured tools found.'),
+    );
+    const more = el('details', 'mt-panel mt-hermes-usage');
+    more.open = body.querySelector('.mt-hermes-usage')?.open ?? false;
+    more.append(el('summary', null, 'Usage, costs and allowances'));
+    const detail = el('div', 'mt-stack');
+    const balances = el('div', 'mt-cards');
+    if (allowanceCards(balances, data)) more.append(balances);
+    agentsView(detail, data, state);
+    more.append(detail);
+    if (context.openBuildGuide) {
+      const guide = el('div', 'mt-build');
+      const launch = button('Build a tab with Hermes');
+      launch.addEventListener('click', context.openBuildGuide);
+      guide.append(el('p', 'mt-note', 'Ask Hermes for a tab that shows the results of your own work.'), launch);
+      panels.append(section('Your own tab', guide));
+    }
+    body.replaceChildren(intro, counts, panels, more);
+  }
+
   function mount(root, tab, context = {}) {
     const agents = tab.id === 'agents' && tab.kind === 'agents';
     const system = tab.id === 'system' && tab.kind === 'system';
     if ((!agents && !system) || tab.installed === false || tab.enabled === false || context.signal?.aborted) return;
+    // Existing source ZIPs provide the legacy usage response through their offline harness.
+    const preview = agents && window.MyPlacePreview?.context === context;
     const controller = new AbortController();
     const view = el('div', 'myplace-telemetry');
     const actions = el('div', 'mt-actions');
@@ -238,7 +297,8 @@
       state.page = 0;
       void update();
     }));
-    actions.append(refresh, widgets);
+    actions.append(refresh);
+    if (preview) actions.append(widgets);
     (context.actions ?? view).append(actions);
     const status = note('Loading…');
     status.setAttribute('role', 'status');
@@ -272,9 +332,26 @@
       request = pending;
       refresh.setAttribute('aria-disabled', 'true');
       try {
-        const response = await fetch(system ? '/api/system' : `/api/agents?days=${days}`, {
-          signal: pending.signal, cache: 'no-store', credentials: 'same-origin',
-        });
+        const options = {signal: pending.signal, cache: 'no-store', credentials: 'same-origin'};
+        if (agents && !preview) {
+          const response = await fetch('/api/hermes/status', options);
+          if (!response.ok) throw new Error('unavailable');
+          const connection = await response.json();
+          if (pending.signal.aborted || controller.signal.aborted) return;
+          if (!connection.enabled || !connection.opted_in) {
+            const prompt = el('div', 'mt-build');
+            const market = el('a', 'button', 'Open Marketplace');
+            market.href = '#/marketplace';
+            prompt.append(note(connection.detected ? 'Hermes is detected. Connect it from the Marketplace to see local activity.' :
+              'No local Hermes installation was detected. You can connect Hermes from the Marketplace after installing it.'), market);
+            content.replaceChildren(section('Hermes is not connected', prompt));
+            status.textContent = '';
+            fresh.textContent = '';
+            return;
+          }
+        }
+        const endpoint = system ? '/api/system' : preview ? `/api/agents?days=${days}` : `/api/hermes/overview?days=${days}`;
+        const response = await fetch(endpoint, options);
         if (response.status === 409 || response.status === 404) {
           paused = true;
           throw new Error('disabled');
@@ -284,11 +361,11 @@
         if (pending.signal.aborted || controller.signal.aborted) return;
         paused = false;
         if (system) systemView(content, payload, state);
-        else {
+        else if (preview) {
           const count = allowanceCards(widgets, payload);
           agentsView(content, payload, state);
           if (!count) content.prepend(note('No allowance or credit sources configured.'));
-        }
+        } else hermesView(content, payload, state, context);
         status.textContent = '';
         fresh.textContent = `Updated ${timestamp(payload.sampled_at, clock)}${system ? ' · refreshes every 5 seconds' : ''}`;
       } catch {
@@ -298,7 +375,8 @@
           widgets.replaceChildren();
           fresh.textContent = '';
         }
-        status.textContent = paused ? 'Install and enable this tab to see telemetry.' : 'Could not refresh telemetry. Try again.';
+        status.textContent = paused ? agents && !preview ? 'Hermes access changed. Refresh to check the connection.' :
+          'Install and enable this tab to see telemetry.' : 'Could not refresh telemetry. Try again.';
       } finally {
         if (request === pending && !controller.signal.aborted) {
           refresh.removeAttribute('aria-disabled');

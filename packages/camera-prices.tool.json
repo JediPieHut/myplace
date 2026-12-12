@@ -1,0 +1,24 @@
+{
+  "format": "myplace-tool",
+  "version": 1,
+  "definition": {
+    "id": "camera-prices",
+    "title": "Camera prices",
+    "description": "Compare camera listings against a budget. This example starts with fictional prices.",
+    "metrics": [
+      {"key": "listings", "label": "Listings"},
+      {"key": "lowest", "label": "Lowest asking price (EUR)"},
+      {"key": "under-ceiling", "label": "At or below budget"}
+    ],
+    "columns": [
+      {"key": "model", "label": "Camera"},
+      {"key": "condition", "label": "Condition"},
+      {"key": "price", "label": "Price (EUR)"}
+    ]
+  },
+  "setup": [
+    "Use the MyPlace tools skill in your own Hermes. Find the Camera prices example in the MyPlace release you already trust and inspect the local snapshot builder before running it.",
+    "Start with the included fictional listings and a budget of 350 EUR. The example needs no credentials, network access, or scheduled job.",
+    "Ask Hermes to publish the generated snapshot to the camera-prices tab. Refresh the tab to check that it shows three listings and one at or below budget."
+  ]
+}

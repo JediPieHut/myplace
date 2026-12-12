@@ -10,6 +10,7 @@ from uuid import uuid4
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from _filesystem_links import directory_link
 
 class LibraryTests(unittest.TestCase):
     def setUp(self):
@@ -125,7 +126,7 @@ class LibraryTests(unittest.TestCase):
         for fields in ({'filename': '../outside.md', 'markdown': 'text'},
                        {'filename': 'outside.pdf', 'markdown': 'text'},
                        {'filename': 'blank.md', 'markdown': '   '},
-                       {'filename': 'outside.md', 'path': '/tmp/outside.md'}):
+                       {'filename': 'outside.md', 'path': str(self.state.parent / 'outside.md')}):
             self.assertEqual(self.client.post(url + '/import', json=fields).status_code, 422)
         for fields in ({'links': [uuid4().hex]}, {'title': '\ud800'}, {'markdown': 'text\x00'},
                        {'format': 'report'}, {'markdown': 'é' * 300_000}):
@@ -144,7 +145,7 @@ class LibraryTests(unittest.TestCase):
 
         def cli(*args, payload=None):
             return subprocess.run([sys.executable, '-m', 'myplace.library', *args], env=env,
-                                  input=payload, text=True, capture_output=True, timeout=5)
+                                  input=payload, encoding='utf-8', capture_output=True, timeout=10)
 
         refused = cli('list', 'ideas')
         self.assertNotEqual(refused.returncode, 0)
@@ -159,8 +160,8 @@ class LibraryTests(unittest.TestCase):
         env['MYPLACE_LIBRARY_AGENT_STATE_DIR'] = str(empty)
         self.assertNotEqual(cli('list', 'ideas').returncode, 0)
         self.assertEqual(empty_db.stat().st_size, 0)
-        alias = self.state / 'linked-state-dir'
-        alias.symlink_to(self.state, target_is_directory=True)
+        alias = self.state.parent / 'linked-state-dir'
+        directory_link(alias, self.state)
         env['MYPLACE_LIBRARY_AGENT_STATE_DIR'] = str(alias)
         self.assertNotEqual(cli('list', 'ideas').returncode, 0)
         env['MYPLACE_LIBRARY_AGENT_STATE_DIR'] = str(self.state)

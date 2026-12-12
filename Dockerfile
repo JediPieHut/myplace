@@ -3,6 +3,8 @@ FROM python:3.13-slim AS build
 WORKDIR /src
 COPY pyproject.toml LICENSE ./
 COPY myplace ./myplace
+COPY skills ./skills
+COPY examples ./examples
 COPY packages ./packages
 COPY plugins ./plugins
 COPY static ./static

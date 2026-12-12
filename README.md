@@ -1,16 +1,22 @@
 # MyPlace
 
-MyPlace is a personal dashboard for Linux. See how your machine is running, plan spending from payday to payday or pick a game to play next. Choose which tabs appear the first time you open it.
+MyPlace is a dashboard for [Hermes Agent](https://hermes-agent.nousresearch.com/docs/) and the tools you build with it. See what Hermes is running, check which projects used your tokens and give a recurring task its own tab.
 
-[Install on Linux](#run-on-linux) · [Browse the marketplace](docs/marketplace.png) · [Contribute a tab](CONTRIBUTING.md)
+For example, ask Hermes to show the results of a camera price check in MyPlace. The next time the check runs, Hermes can update the same tab instead of leaving the results in another chat. [See how tool tabs work](docs/tools.md).
 
-![MyPlace setup with System and Games selected](docs/welcome.png)
+[Install MyPlace](#install-myplace) · [Browse the marketplace](docs/marketplace.png) · [Contribute a tab](CONTRIBUTING.md)
 
-**Local alpha.** There's no login. Anyone who can reach the server can read and change your data. Use it on a trusted, single-user machine. Keep it on loopback, away from public networks, shared hosts and reverse proxies.
+![MyPlace setup](docs/welcome.png)
 
-## Run on Linux
+## Install MyPlace
 
-You'll need Git and Python 3.11 or later with `venv` and pip. Installation downloads dependencies. You can use local features offline. Connected tabs need access to the services you configure.
+Run MyPlace on the machine where Hermes stores its data. If you use Hermes Desktop on a Mac with a gateway on another computer, install MyPlace on the gateway host. For WSL, run both in the same distribution.
+
+**Keep this alpha on localhost.** There’s no login. Anyone who can reach the server can read and change dashboard data. For a remote machine, use an SSH tunnel, not an open network port.
+
+You need Git and Python 3.11 or later with pip and venv. If you downloaded a release ZIP, extract it and open the project folder instead of running the first two commands.
+
+### macOS and Linux
 
 ```sh
 git clone https://github.com/brookewhatnall/myplace.git
@@ -20,9 +26,27 @@ python3 -m venv .venv
 .venv/bin/myplace
 ```
 
-Open [MyPlace](http://127.0.0.1:8000). Choose System in the setup wizard to try live monitoring, or skip setup and explore Marketplace. You can install more tabs later. Stop the server with Ctrl+C. To start it again, run `.venv/bin/myplace` from the same directory.
+### Windows (PowerShell)
 
-Prefer Docker? With Docker Engine 28+ and Compose, run `docker compose up --build` in the checkout instead. The container uses its own data volume. System figures can reflect the host rather than container limits.
+```powershell
+git clone https://github.com/brookewhatnall/myplace.git
+cd myplace
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\myplace.exe
+```
+
+### Connect Hermes
+
+Open [MyPlace](http://127.0.0.1:8000) and choose **Agents** to see your local Hermes activity. If you skipped setup, install and activate Agents from Marketplace. Use **System** to check processes and machine resources. Stop MyPlace with Ctrl+C. To start it again, repeat the last command for your platform.
+
+For a remote host, leave MyPlace running there and run the following command on your own computer. Replace `user@host` with your SSH destination, then open [the forwarded dashboard](http://127.0.0.1:18000).
+
+```sh
+ssh -N -L 127.0.0.1:18000:127.0.0.1:8000 user@host
+```
+
+**Docker:** Run `docker compose up --build` with Docker Engine 28+ and Compose. By default the container sees its own files and processes, not the host’s Hermes profile. Use the native install for local Hermes discovery. Never mount your entire Hermes home into a container just to expose usage data.
 
 ## Choose your tabs
 
@@ -46,9 +70,9 @@ MyPlace stores data on the machine running the server. **Uninstall keeps your re
 
 For a native backup, stop MyPlace and copy the entire `~/.local/share/myplace/` directory somewhere safe. To restore, stop the app, keep a copy of the current directory, replace it with the backup and start again. See [storage and API details](docs/api.md) for custom paths and Docker. The database isn't encrypted by MyPlace. If another window saves first, MyPlace rejects the older edit. Copy your draft before reloading the latest version.
 
-## Personalise with your own AI
+## Build a tab with Hermes
 
-Open the downloaded project folder in your preferred coding assistant. Use the setup guide in MyPlace to describe the change you want. For example, ask for a tracker for seedlings with a transplant date and a sunlight field. You can review and import the resulting JSON yourself. For deeper changes, the full source is available to edit. No AI account is required to run MyPlace.
+Follow the [tool guide](docs/tools.md) to give Hermes a place to publish results. Keep data collection and scheduling in Hermes. Share the tab definition separately so someone else can connect their own data. MyPlace is an independent project. It doesn’t replace the Hermes administration dashboard.
 
 ## Help and contributions
 

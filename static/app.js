@@ -12,9 +12,12 @@ const suggested = [
   ['budget', 'Open Budget', 'Choose your pay schedule and enter your income.'],
   ['games', 'Open Games', 'Add a game or import your library.'],
 ];
+const isAgents = (tab) => tab?.id === 'agents' && tab.kind === 'agents';
 const market = { id: '/marketplace', name: 'Marketplace', kind: 'marketplace' };
 const iconPaths = {
   system: 'M3 12h4l3-7 4 14 3-7h4',
+  agents: 'M12 3v4 M10 3h4 M5 7h14v12H5z M2 11v4 M22 11v4 M9 11v2 M15 11v2 M9 16h6',
+  'custom-tool': 'M12 3v6 M9 6h6 M4 10h16v10H4z M8 15h2 M14 14l2 2-2 2',
   tracker: 'M3 5h2 M9 5h12 M3 12h2 M9 12h12 M3 19h2 M9 19h12',
   budget: 'M3 7h18v13H3z M16 12h5v4h-5z M3 7l13-4 2 4',
   games: 'M7 8h10c2 0 3 2 4 8 .3 2-1 3-3 2l-3-3H9l-3 3c-2 1-3.3 0-3-2 1-6 2-8 4-8z M7 12h4 M9 10v4 M16 12h.01 M19 12h.01',
@@ -24,7 +27,10 @@ const iconPaths = {
 };
 
 let tabs = [];
+let customTools = [];
+let toolRequest = 0;
 let route;
+let implicitRoute = !location.hash;
 let routeEntry = history.state?.myplaceEntry ?? 0;
 let currentView;
 let viewIsDirty;
@@ -99,7 +105,10 @@ $('theme').addEventListener('change', (event) => {
 });
 
 const enabled = (tab) => tab.installed && tab.enabled;
-const hashFor = (id) => id === market.id ? '#/marketplace' : `#${encodeURIComponent(id)}`;
+const hashFor = (id) => id === market.id ? '#/marketplace' : id.startsWith('tool:') ? `#tool:${encodeURIComponent(id.slice(5))}` : `#${encodeURIComponent(id)}`;
+const tabName = (tab) => isAgents(tab) ? 'Hermes' : tab.name;
+const fallbackTab = () => tabs.find((tab) => isAgents(tab) && enabled(tab)) ??
+  tabs.find((tab) => tab.kind === 'system' && enabled(tab)) ?? tabs.find(enabled) ?? customTools[0] ?? market;
 const dataPath = (tab) => `/api/data/${encodeURIComponent(tab.id)}`;
 
 function link(tab, className, label = tab.name, withIcon = false, beforeFollow) {
@@ -109,6 +118,7 @@ function link(tab, className, label = tab.name, withIcon = false, beforeFollow) 
   node.addEventListener('click', (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
+    implicitRoute = false;
     beforeFollow?.();
     renderRoute({ focus: true, hash: node.hash });
   });
@@ -116,10 +126,11 @@ function link(tab, className, label = tab.name, withIcon = false, beforeFollow) 
 }
 
 function renderNav() {
-  const active = tabs.filter(enabled).sort((a, b) => Number(b.kind === 'system') - Number(a.kind === 'system'));
+  const rank = (tab) => isAgents(tab) ? 0 : tab.kind === 'system' ? 1 : 2;
+  const active = tabs.filter(enabled).sort((a, b) => rank(a) - rank(b));
   const group = el('div', 'workspace-links');
   const itemFor = (tab) => {
-    const item = link(tab, `nav-link${tab === market ? ' nav-market' : ''}`, tab.name, true);
+    const item = link(tab, `nav-link${tab === market ? ' nav-market' : ''}`, tabName(tab), true);
     if (tab.id === route) item.setAttribute('aria-current', 'page');
     return item;
   };
@@ -127,6 +138,11 @@ function renderNav() {
   const left = old?.scrollLeft ?? 0;
   const top = old?.scrollTop ?? 0;
   group.append(...active.map(itemFor));
+  if (customTools.length) {
+    const label = el('p', 'nav-group-label', 'Your tools');
+    label.setAttribute('aria-hidden', 'true');
+    group.append(label, ...customTools.map(itemFor));
+  }
   nav.replaceChildren(group, itemFor(market));
   group.scrollLeft = left;
   group.scrollTop = top;
@@ -155,7 +171,7 @@ function renderRoute({ focus = false, force = false, hash = location.hash } = {}
   let requested;
   try { requested = decodeURIComponent(fragment); } catch { requested = fragment; }
   if (requested === 'marketplace' && !tabs.some((item) => item.id === requested)) requested = market.id;
-  const fallback = tabs.find((tab) => tab.kind === 'system' && enabled(tab)) ?? tabs.find(enabled) ?? market;
+  const fallback = fallbackTab();
   const next = requested || fallback.id;
   if ((route !== next || force) && viewIsDirty?.() &&
       !window.confirm('This tab has unsaved changes. Leave and discard them?')) {
@@ -187,20 +203,26 @@ function renderRoute({ focus = false, force = false, hash = location.hash } = {}
   announce('');
   renderNav();
   const tab = tabs.find((item) => item.id === next);
-  if (next === market.id) {
-    viewHeader('Marketplace', 'Install tabs and choose which ones appear in your workspace.');
+  const tool = customTools.find((item) => item.id === next);
+  if (tool) {
+    viewHeader(tool.name, tool.description);
+    renderCustomTool(tool, controller.signal);
+  } else if (next === market.id) {
+    viewHeader('Marketplace', 'Add bundled tabs, import trackers or share tools you built with Hermes.');
     renderMarket();
   } else if (!tab || !enabled(tab)) {
-    viewHeader(tab?.name ?? 'Tab not found');
+    viewHeader(tab ? tabName(tab) : 'Tab not found');
     message(view, tab?.installed ? 'This tab is disabled.' : tab ? 'This tab is not installed.' : 'This tab is not in the catalogue.');
     view.firstElementChild.append(link(market, 'button primary', 'Open marketplace'));
   } else {
-    viewHeader(tab.name, tab.kind === 'system' ? 'Resource use on this host.' : tab.description);
+    viewHeader(tabName(tab), isAgents(tab) ? 'Local processes, sessions, models, skills and scheduled work.' :
+      tab.kind === 'system' ? 'Resource use on this host.' : tab.description);
     const root = el('div', 'tab-content');
     view.replaceChildren(root);
     const context = {
       signal: controller.signal,
       actions: $('view-actions'),
+      openBuildGuide: openAiGuide,
       watchDirty(check) { if (!controller.signal.aborted) viewIsDirty = check; },
     };
     // Optional tab overrides share the route signal for cleanup when the view changes.
@@ -245,7 +267,10 @@ document.querySelector('.skip-link').addEventListener('click', (event) => {
   event.preventDefault();
   $('workspace').focus();
 });
-window.addEventListener('hashchange', () => renderRoute({ focus: true }));
+window.addEventListener('hashchange', () => {
+  implicitRoute = !location.hash;
+  renderRoute({ focus: true });
+});
 window.addEventListener('beforeunload', (event) => {
   if (pendingWrites.size || viewIsDirty?.()) {
     event.preventDefault();
@@ -258,42 +283,43 @@ async function fetchTabs() {
   if (!Array.isArray(result?.tabs)) throw new Error('Invalid catalogue');
   tabs = result.tabs.filter((tab) => supported.has(tab?.kind) && typeof tab.id === 'string' && tab.id &&
     tab.id !== market.id && typeof tab.name === 'string');
-  refreshBalances();
 }
 
-let balanceRequest;
-async function refreshBalances() {
-  const strip = $('ai-balances');
-  balanceRequest?.abort();
-  if (!tabs.some(t => t.kind === 'agents' && enabled(t))) {
-    strip.hidden = true;
-    strip.textContent = '';
-    return;
-  }
-  const request = balanceRequest = new AbortController();
-  try {
-    const data = await api('/api/agents/balances', {signal:request.signal});
-    if (request.signal.aborted) return;
-    const labels = [];
-    for (const [id,label] of [['codex','Codex'],['anthropic','Claude']]) {
-      for (const item of data.allowances[id].windows) {
-        labels.push(`${label} ${item.name}: ${item.stale ? 'outdated' : `${(100-item.used_percent).toFixed(0)}% left`}`);
-      }
-    }
-    const credits = data.credits.openrouter;
-    if (credits.status === 'ok') labels.push(`OpenRouter: $${credits.remaining_usd.toFixed(2)} left`);
-    strip.textContent = labels.join(' · ');
-    strip.hidden = !labels.length;
-  } catch { if (!request.signal.aborted) strip.hidden = true; }
+async function fetchCustomTools() {
+  const loader = window.MyPlaceHermesTools;
+  if (!loader) return;
+  const request = ++toolRequest;
+  const definitions = await loader.list();
+  if (request !== toolRequest) return;
+  customTools = definitions.filter((item) => typeof item?.id === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.id) &&
+    typeof item.title === 'string').map((item) => ({ id: `tool:${item.id}`, key: item.id, name: item.title,
+    description: typeof item.description === 'string' ? item.description : '', kind: 'custom-tool' }));
 }
-setInterval(() => { if (!document.hidden) refreshBalances(); }, 300000);
+
+document.addEventListener('myplace:tools-changed', async () => {
+  try {
+    await fetchCustomTools();
+    if (!loadingTabs) {
+      renderNav();
+      renderMarketTools($('market-tools'));
+    }
+  } catch { announce('Could not refresh your tools. Reload the page to try again.', true); }
+});
+
+function renderCustomTool(tool, signal) {
+  const root = el('div', 'tab-content');
+  view.replaceChildren(root);
+  Promise.resolve().then(() => !signal.aborted && window.MyPlaceHermesTools.render(root, tool.key)).catch(() => {
+    if (!signal.aborted) message(root, 'Could not open this tool.', () => renderCustomTool(tool, signal));
+  });
+}
 
 async function loadTabs() {
   if (loadingTabs) return;
   loadingTabs = true;
   view.replaceChildren(el('p', 'muted', 'Loading tabs…'));
   try {
-    await fetchTabs();
+    await Promise.all([fetchTabs(), fetchCustomTools().catch(() => {})]);
     loadingTabs = false;
     renderRoute({ force: true });
     void checkSetup(true);
@@ -311,11 +337,20 @@ function marketCard(tab) {
   mark.append(icon(tab.kind));
   const status = el('span', `badge${enabled(tab) ? ' active' : ''}`, enabled(tab) ? 'Active' : tab.installed ? 'Installed' : 'Available');
   cardTop.append(mark, status);
-  const title = el('h3', '', tab.name);
+  const title = el('h3', '', tabName(tab));
   title.tabIndex = -1;
   const version = el('span', 'version', tab.version ? `v${tab.version}` : '');
-  const description = el('p', 'muted', tab.description ?? '');
+  const description = el('p', 'muted', isAgents(tab) ? 'See local processes, sessions, models, skills and scheduled work.' : tab.description ?? '');
   const actions = el('div', 'actions market-actions');
+  if (isAgents(tab)) {
+    const detection = el('p', 'muted market-detection', 'Checking for Hermes…');
+    detection.setAttribute('role', 'status');
+    const controls = el('div', 'actions');
+    actions.append(controls);
+    queueMicrotask(() => updateMarketHermes(tab, detection, controls));
+    card.append(cardTop, title, version, description, detection, actions);
+    return card;
+  }
   if (!tab.installed) actions.append(actionButton(tab, 'install', 'Install', 'button primary'));
   else {
     if (enabled(tab)) {
@@ -348,8 +383,46 @@ function marketSection(title, entries) {
   return section;
 }
 
+function renderMarketTools(root) {
+  if (!root) return;
+  const cards = customTools.map((tool) => {
+    const card = el('article', 'panel market-card');
+    const actions = el('div', 'actions market-actions');
+    const download = el('a', 'button', 'Download package');
+    download.href = `/api/hermes-tools/${encodeURIComponent(tool.key)}/export`;
+    download.download = `${tool.key}.tool.json`;
+    download.setAttribute('aria-label', `Download ${tool.name} package`);
+    actions.append(link(tool, 'button primary', `Open ${tool.name}`), download);
+    card.append(el('h3', '', tool.name), el('p', 'muted', tool.description), actions);
+    return card;
+  });
+  const list = el('div', 'catalogue');
+  list.append(...cards);
+  const intro = el('div', 'market-tools-intro');
+  intro.append(el('p', 'muted', cards.length ? 'Packages include the layout and setup notes, not published results.' :
+    'No custom tools yet. Import a package or ask Hermes to build a tab.'), button('Build a tab with Hermes', openAiGuide));
+  root.replaceChildren(el('h2', '', 'Your tools'), intro, ...(cards.length ? [list] : []));
+}
+
 function renderMarket(focusTab) {
-  const builtin = tabs.filter((tab) => tab.community !== true);
+  const builtin = tabs.filter((tab) => tab.community !== true && !isAgents(tab));
+  const hermes = marketSection('Local Hermes', tabs.filter(isAgents));
+  const localTools = el('section', 'market-section');
+  localTools.id = 'market-tools';
+  renderMarketTools(localTools);
+  const packages = el('section', 'market-section');
+  const packageHost = el('div');
+  packages.append(packageHost);
+  const loadPackages = () => {
+    const failure = (text, retry) => {
+      message(packageHost, text, retry);
+      packageHost.prepend(el('h2', '', 'Tool packages'));
+    };
+    if (!window.MyPlaceHermesTools) return failure('Tool packages are unavailable.');
+    Promise.resolve().then(() => window.MyPlaceHermesTools.renderCommunity(packageHost)).catch(() => {
+      if (packageHost.isConnected) failure('Could not load tool packages.', loadPackages);
+    });
+  };
   const imported = tabs.filter((tab) => tab.community === true);
   const bundled = marketSection('Bundled tabs', builtin);
   if (!builtin.length) bundled.append(el('p', 'muted', 'No bundled tabs are available.'));
@@ -365,9 +438,73 @@ function renderMarket(focusTab) {
   actions.append(importButton, example);
   intro.append(actions);
   community.firstChild.after(intro);
-  view.replaceChildren(community, bundled);
+  view.replaceChildren(...(tabs.some(isAgents) ? [hermes] : []), localTools, packages, bundled, community);
+  loadPackages();
   window.MyPlacePlugins?.market(view, fetchTabs);
   if (focusTab) document.getElementById(`market-${focusTab}`)?.querySelector('h3').focus({ preventScroll: true });
+}
+
+async function updateMarketHermes(tab, detection, controls) {
+  if (!detection.isConnected) return;
+  detection.textContent = 'Checking for Hermes…';
+  controls.replaceChildren();
+  try {
+    const status = await api('/api/hermes/status', { signal: currentView.signal });
+    if (!detection.isConnected) return;
+    const connected = status.enabled && status.opted_in;
+    if (connected || status.detected) {
+      detection.textContent = connected ? status.status === 'connected' ? 'Connected. MyPlace can read local Hermes activity.' :
+        status.detected ? 'Access is allowed, but no readable Hermes profile is selected.' :
+          'Access is allowed, but Hermes was not found on this host.' :
+        'Hermes detected. Connecting activates Agents and allows MyPlace to read local activity.';
+      if (connected) {
+        controls.append(link(tab, 'button primary', 'Open Hermes'));
+        const disconnect = button('Disconnect Hermes', () => changeHermes(false));
+        disconnect.disabled = mutating;
+        controls.append(disconnect);
+      } else {
+        const connect = button('Connect Hermes', () => changeHermes(true), 'button primary');
+        connect.disabled = mutating;
+        controls.append(connect);
+      }
+    } else {
+      detection.textContent = 'Hermes was not found on this host.';
+      controls.append(button('Check again', () => updateMarketHermes(tab, detection, controls)));
+    }
+    if (tab.installed) controls.append(actionButton(tab, 'uninstall', 'Uninstall', 'button quiet'));
+  } catch {
+    if (!detection.isConnected) return;
+    detection.textContent = 'Could not check for Hermes.';
+    controls.append(button('Try again', () => updateMarketHermes(tab, detection, controls)));
+  }
+}
+
+async function changeHermes(connect) {
+  if (mutating) return;
+  mutating = true;
+  view.querySelectorAll('#market-agents button').forEach((control) => { control.disabled = true; });
+  try {
+    if (connect) {
+      await enableAgents();
+      await saveSetupConsent(true);
+      setupControl.hidden = true;
+    } else {
+      await saveSetupConsent(false);
+      await api('/api/tabs/agents/disable', { method: 'POST' });
+    }
+    await fetchTabs();
+    const status = await api('/api/hermes/status');
+    if (status.opted_in !== connect || status.enabled !== connect) throw new Error('Connection change not confirmed');
+    announce(connect ? 'Hermes connected.' : 'Hermes disconnected.');
+  } catch {
+    await fetchTabs().catch(() => {});
+    announce('Could not confirm the Hermes connection change. Try again.', true);
+  } finally {
+    mutating = false;
+    renderNav();
+    if (route === market.id) renderMarket('agents');
+    else if (route === 'agents') renderRoute({ force: true });
+  }
 }
 
 function openImport() {
@@ -464,6 +601,7 @@ async function changeTab(tab, action) {
   view.querySelectorAll('[data-tab-action]').forEach((item) => { item.disabled = true; });
   const verbs = { install: 'Installed', enable: 'Activated', disable: 'Disabled', uninstall: 'Uninstalled' };
   try {
+    if (isAgents(tab) && action === 'uninstall' && (await setupState()).hermes_opt_in) await saveSetupConsent(false);
     await api(`/api/tabs/${encodeURIComponent(tab.id)}/${action}`, { method: 'POST' });
     await fetchTabs();
     const updated = tabs.find((item) => item.id === tab.id);
@@ -524,22 +662,25 @@ const aiDialog = $('ai-guide-dialog');
 const setupSelection = new Set();
 let setupStep = 1;
 let checkingSetup = false;
+let setupHermes;
+let connectDuringSetup = false;
 
-async function setupCompleted() {
+async function setupState() {
   const state = await api('/api/setup');
   if (typeof state?.completed !== 'boolean') throw new Error('Invalid setup state');
-  return state.completed;
+  return state;
 }
 
 async function checkSetup(automatic = false) {
   if (checkingSetup || setupDialog.open || mutating) return;
   checkingSetup = true;
   try {
-    setupControl.hidden = await setupCompleted();
+    setupControl.hidden = (await setupState()).completed;
     if (setupControl.hidden || document.querySelector('dialog[open]')) return;
     renderSetup();
     setupDialog.showModal();
     $('setup-title').focus();
+    if (setupStep === 1) void detectForSetup();
   } catch {
     setupControl.hidden = false;
     if (!automatic) announce('Could not check setup. Try again.', true);
@@ -553,13 +694,50 @@ const suggestedTabs = () => suggested.flatMap(([id, label, detail]) => {
   return tab ? [{ tab, label, detail }] : [];
 });
 
+function renderSetupHermes(panel) {
+  const { detected, status } = setupHermes ?? {};
+  const summary = status === 'connected' ? 'Hermes is connected.' : detected ? 'Hermes detected on this host.' :
+    status === 'not_detected' ? 'Hermes was not found on this host.' : setupHermes ? 'Could not check for Hermes.' : 'Checking for Hermes…';
+  const label = el('p', '', summary);
+  label.setAttribute('role', 'status');
+  panel.replaceChildren(label);
+  const tab = tabs.find(isAgents);
+  if (detected && tab && status !== 'connected') {
+    const choice = el('label', 'setup-choice');
+    const check = el('input');
+    check.type = 'checkbox';
+    check.checked = connectDuringSetup;
+    check.addEventListener('change', () => { connectDuringSetup = check.checked; });
+    const copy = el('span');
+    copy.append(el('strong', '', 'Connect Hermes'), el('span', 'setup-detail muted',
+      'Activate Agents and allow MyPlace to read local Hermes activity. Chats and prompts are not shown.'));
+    choice.append(check, icon('agents'), copy);
+    panel.append(choice);
+  } else if (status !== 'connected') {
+    panel.append(el('p', 'muted', 'You can use MyPlace without Hermes and connect later from the Marketplace.'));
+    if (setupHermes && !detected) panel.append(button('Check again', detectForSetup, 'button quiet'));
+  }
+}
+
+let detectionRequest = 0;
+async function detectForSetup() {
+  const request = ++detectionRequest;
+  setupHermes = undefined;
+  const panel = $('setup-hermes');
+  if (panel) renderSetupHermes(panel);
+  const result = await api('/api/hermes/status').catch(() => ({}));
+  if (request !== detectionRequest) return;
+  setupHermes = result;
+  if (panel?.isConnected && !mutating) renderSetupHermes(panel);
+}
+
 function renderSetup() {
   const choosing = setupStep === 1;
   const title = $('setup-title');
   $('setup-step').textContent = `Step ${setupStep} of 2`;
   title.textContent = choosing ? 'Welcome to MyPlace' : 'Set up your tabs';
   $('setup-description').textContent = choosing
-    ? 'Choose any tabs you want to add. You can install more from the Marketplace later.'
+    ? 'Connect Hermes to see what is running, or choose the tabs you want to use on their own.'
     : 'Open a tab to set it up, or do it later. You can return here from Setup.';
   const options = $('setup-options');
   const actions = $('setup-actions');
@@ -567,6 +745,10 @@ function renderSetup() {
   actions.replaceChildren();
   setupFeedback.textContent = '';
   if (choosing) {
+    const panel = el('div', 'setup-hermes');
+    panel.id = 'setup-hermes';
+    renderSetupHermes(panel);
+    options.append(panel);
     const available = suggestedTabs();
     if (available.length) {
       const fieldset = el('fieldset', 'setup-choices');
@@ -590,7 +772,7 @@ function renderSetup() {
       }
       options.append(fieldset);
     } else options.append(el('p', 'muted', 'No suggested tabs are available.'));
-    actions.append(button('Continue', installSuggested, 'button primary'), button('Skip setup', finishSetup));
+    actions.append(button('Continue', installSuggested, 'button primary'), button('Skip setup', () => finishSetup(false)));
   } else {
     const active = suggestedTabs().filter(({ tab }) => enabled(tab) && setupSelection.has(tab.id));
     for (const { tab, label, detail } of active) {
@@ -598,11 +780,12 @@ function renderSetup() {
       row.append(link(tab, 'button', label, true, () => setupDialog.close()), el('p', 'muted', detail));
       options.append(row);
     }
-    if (!active.length) options.append(el('p', 'muted', 'You didn’t add any tabs.'));
+    if (connectDuringSetup) options.prepend(el('p', 'muted', 'Finishing setup will activate Agents and connect Hermes.'));
+    else if (!active.length) options.append(el('p', 'muted', 'No tabs added.'));
     options.append(link(market, 'button', 'Browse Marketplace', true, () => setupDialog.close()));
-    actions.append(button('Finish setup', finishSetup, 'button primary'));
+    actions.append(button('Finish setup', () => finishSetup(connectDuringSetup), 'button primary'));
   }
-  actions.append(button('AI setup guide', openAiGuide, 'button quiet'));
+  actions.append(button('Build a tab with Hermes', openAiGuide, 'button quiet'));
   if (setupDialog.open) title.focus();
 }
 
@@ -631,7 +814,7 @@ async function installSuggested() {
   setSetupBusy(true);
   setupFeedback.textContent = 'Checking your tabs…';
   try {
-    if (await setupCompleted()) {
+    if ((await setupState()).completed) {
       closeCompletedSetup();
       return;
     }
@@ -659,14 +842,37 @@ async function installSuggested() {
   }
 }
 
-async function finishSetup() {
+async function saveSetupConsent(optIn) {
+  await api('/api/setup', { method: 'PUT', body: { completed: true, ...(optIn === undefined ? {} : { hermes_opt_in: optIn }) } });
+  const verified = await setupState();
+  if (!verified.completed || (optIn !== undefined && verified.hermes_opt_in !== optIn)) throw new Error('Setup not confirmed');
+}
+
+async function enableAgents() {
+  const tab = tabs.find(isAgents);
+  if (!tab) throw new Error('Agents is unavailable');
+  if (!tab.installed) await api('/api/tabs/agents/install', { method: 'POST' });
+  if (!enabled(tab)) await api('/api/tabs/agents/enable', { method: 'POST' });
+}
+
+async function finishSetup(connect = false) {
   if (mutating) return;
   setSetupBusy(true);
   setupFeedback.textContent = 'Saving setup…';
   try {
-    await api('/api/setup', { method: 'PUT', body: { completed: true } });
-    if (!await setupCompleted()) throw new Error('Setup not confirmed');
+    if (connect) {
+      await enableAgents();
+      await fetchTabs();
+      if (!tabs.some((tab) => isAgents(tab) && enabled(tab))) throw new Error('Activation not confirmed');
+    }
+    await saveSetupConsent(connect ? true : undefined);
     closeCompletedSetup();
+    renderNav();
+    if (connect && implicitRoute) renderRoute({ hash: '#agents', force: route === 'agents', focus: true });
+    else if (route === market.id) {
+      setSetupBusy(false);
+      renderMarket();
+    }
   } catch {
     setupFeedback.textContent = 'Could not save your setup status. Try again.';
   } finally {

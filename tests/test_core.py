@@ -1,6 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
+import platform
 import sqlite3
 from tempfile import TemporaryDirectory
 from threading import Barrier
@@ -9,6 +10,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+from _filesystem_links import directory_link, file_link
 
 BASE = 'http://127.0.0.1:8000'
 ORIGIN = {'Origin': BASE}
@@ -91,7 +93,7 @@ class CoreTests(unittest.TestCase):
 
     def test_version_two_database_archives_retired_manifests_before_id_reuse(self):
         state = self.root / 'state'
-        state.mkdir()
+        state.mkdir(mode=0o700)
         legacy = dict(id='retired', name='Retired', description='A sample', kind='obsolete', api=1)
         imported_snapshot = json.dumps(legacy | {'version': '1.0.0'}, indent=2)
         installed_snapshot = json.dumps(legacy | {'version': '2.0.0'}, indent=2)
@@ -144,7 +146,7 @@ class CoreTests(unittest.TestCase):
         from myplace.store import Store
 
         store = Store(self.root / 'state')
-        store.path.mkdir()
+        store.path.mkdir(mode=0o700)
         snapshot = '{"id":"legacy-calendar","kind":"legacy-calendar","name":"Legacy Calendar","version":"1.0.0","description":"Sample","api":1}'
         with sqlite3.connect(store.db) as db:
             db.executescript('''
@@ -255,7 +257,7 @@ class CoreTests(unittest.TestCase):
 
     def test_version_one_database_retains_data_and_gets_a_persistent_etag(self):
         state = self.root / 'state'
-        state.mkdir()
+        state.mkdir(mode=0o700)
         data = {'records': [{'id': 'migrated', 'status': 'Done', 'values': {'title': 'Legacy entry'}}]}
         with sqlite3.connect(state / 'state.sqlite3') as db:
             db.executescript('''
@@ -362,12 +364,6 @@ class CoreTests(unittest.TestCase):
     def test_disk_discovery_rejects_bad_manifests_and_pins_installed_version(self):
         self.manifest('bad', kind='unknown')
         self.manifest('misnamed', id='different')
-        (self.plugins / 'alias').symlink_to(self.plugins / 'community', target_is_directory=True)
-        linked = self.plugins / 'linked'
-        linked.mkdir()
-        outside = self.root / 'outside.json'
-        outside.write_text(json.dumps(self.tracker('linked', description='Outside')), encoding='utf-8')
-        (linked / 'manifest.json').symlink_to(outside)
         with self.assertLogs('myplace.registry', level='WARNING'):
             self.assertEqual(set(self.listing()), {'community'})
             self.action('install')
@@ -378,6 +374,21 @@ class CoreTests(unittest.TestCase):
             self.assertEqual(self.listing()['community']['version'], '1.0.0')
             self.assertEqual(self.action('uninstall').json()['installed'], False)
             self.assertEqual(self.action('install').status_code, 404)
+
+    def test_disk_discovery_rejects_linked_plugin_directory(self):
+        outside = self.root / 'outside'
+        outside.mkdir()
+        (outside / 'manifest.json').write_text(json.dumps(self.tracker('alias')), encoding='utf-8')
+        directory_link(self.plugins / 'alias', outside)
+        self.assertEqual(set(self.listing()), {'community'})
+
+    def test_disk_discovery_rejects_linked_manifest(self):
+        linked = self.plugins / 'linked'
+        linked.mkdir()
+        outside = self.root / 'outside.json'
+        outside.write_text(json.dumps(self.tracker('linked')), encoding='utf-8')
+        file_link(self, linked / 'manifest.json', outside)
+        self.assertEqual(set(self.listing()), {'community'})
 
     def test_host_origin_and_json_guards(self):
         self.assertEqual(self.client.get('/api/tabs', headers={'Host': 'remote.test'}).status_code, 400)
@@ -411,7 +422,7 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(metrics['disk']['total'], psutil.disk_usage(self.root).total)
         self.assertEqual(len(metrics['load']), 3)
         self.assertGreater(metrics['uptime_seconds'], 0)
-        self.assertEqual(metrics['platform'], 'Linux')
+        self.assertEqual(metrics['platform'], platform.system())
 
 
 if __name__ == '__main__':

@@ -7,13 +7,13 @@ from html import escape
 import io
 from pathlib import Path
 import re
-from tempfile import NamedTemporaryFile
 from urllib.error import URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile, ZipInfo
 
 from fastapi import APIRouter, HTTPException, Response
 
+from ._local_files import local_path, open_directory, open_regular
 from .registry import MANIFEST_LIMIT, decode_object, encode, valid_id, validate_manifest
 
 
@@ -77,14 +77,16 @@ def json_bytes(value):
     return (encode(value) + '\n').encode('utf-8')
 
 
-def read_file(path, limit=MAX_FILE):
-    if path.is_symlink() or not path.is_file():
-        raise ValueError(f'Expected a regular file: {path.name}')
-    with path.open('rb') as source:
-        content = source.read(limit + 1)
+def _read(source, name, limit):
+    content = source.read(limit + 1)
     if len(content) > limit:
-        raise ValueError(f'File is too large: {path.name}')
+        raise ValueError(f'File is too large: {name}')
     return content
+
+
+def read_file(path, limit=MAX_FILE):
+    with open_regular(path) as source:
+        return _read(source, path.name, limit)
 
 
 def zip_bytes(files):
@@ -140,20 +142,26 @@ def check_source(files):
 
 
 def pack_directory(path):
-    path = Path(path)
-    if path.is_symlink() or not path.is_dir():
-        raise ValueError('Choose an unpacked source folder.')
-    _, renderer = source_layout(read_file(path / 'extension.json'), read_file(path / 'manifest.json', MANIFEST_LIMIT))
-    names = source_names(renderer)
-    directories = {name.split('/', 1)[0] for name in names if '/' in name}
-    if {entry.name for entry in path.iterdir()} != ({name for name in names if '/' not in name} | directories):
-        raise ValueError('Choose a source folder with exactly the documented files.')
-    for folder in directories:
-        current = path / folder
-        if (current.is_symlink() or not current.is_dir() or
-                {f'{folder}/{entry.name}' for entry in current.iterdir()} != {name for name in names if name.startswith(folder + '/')}):
-            raise ValueError('Unexpected renderer directory contents.')
-    files = {name: read_file(path / name, file_limit(name)) for name in names}
+    def read(directory, name, filename=None):
+        with directory.reader(filename or name) as source:
+            return _read(source, name, file_limit(name))
+
+    with open_directory(path) as directory:
+        files = {name: read(directory, name) for name in ('extension.json', 'manifest.json')}
+        _, renderer = source_layout(files['extension.json'], files['manifest.json'])
+        names = source_names(renderer)
+        top = {name for name in names if '/' not in name}
+        directories = {name.split('/', 1)[0] for name in names - top}
+        if set(directory.names()) != top | directories:
+            raise ValueError('Choose a source folder with exactly the documented files.')
+        files.update((name, read(directory, name)) for name in top - files.keys())
+        for folder in directories:
+            prefix = folder + '/'
+            expected = {name[len(prefix):] for name in names if name.startswith(prefix)}
+            with directory.child(folder) as child:
+                if set(child.names()) != expected:
+                    raise ValueError('Unexpected renderer directory contents.')
+                files.update((prefix + name, read(child, prefix + name, name)) for name in expected)
     check_source(files)
     return zip_bytes(files)
 
@@ -174,15 +182,9 @@ def unpack(raw):
 
 
 def snapshot_write(path, value):
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with NamedTemporaryFile(dir=path.parent, delete=False) as target:
-        temporary = Path(target.name)
-        try:
-            target.write(value)
-            target.close()
-            temporary.replace(path)
-        finally:
-            temporary.unlink(missing_ok=True)
+    path = local_path(path)
+    with open_directory(path.parent, create=True) as directory:
+        directory.snapshot(path.name, value)
 
 
 class LocalExtensions:
@@ -221,7 +223,12 @@ class LocalExtensions:
         snapshot_write(self.pointer(key), (digest + '\n').encode('ascii'))
 
     def deactivate(self, key):
-        self.pointer(key).unlink(missing_ok=True)
+        path = self.pointer(key)
+        try:
+            with open_directory(path.parent) as directory:
+                directory.unlink(path.name)
+        except FileNotFoundError:
+            pass
 
     def active(self, key):
         digest = read_file(self.pointer(key), 65).decode('ascii').strip()
@@ -346,18 +353,33 @@ def extension_router(assets, static, state):
         except (OSError, ValueError):
             raise HTTPException(503, 'Bundled community index is unavailable.') from None
 
-    @router.get('/community/garden.json')
-    def garden():
+    @router.get('/community/{filename}')
+    def community_file(filename: str):
+        if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,90}(?:\.tool)?\.json', filename):
+            raise HTTPException(404, 'Unknown example.')
+        entry = next((e for e in community()['entries'] if e['file'] == filename), None)
+        if not entry or entry['kind'] not in {'tracker', 'tool'}:
+            raise HTTPException(404, 'Unknown example.')
         try:
-            body = read_file(assets / 'packages' / 'garden.json', MANIFEST_LIMIT)
-            validate_manifest(decode_object(body), community=True)
+            body = read_file(assets / 'packages' / filename, MANIFEST_LIMIT)
+            if sha256(body) != entry['sha256']:
+                raise ValueError('Example checksum mismatch')
+            manifest = decode_object(body)
+            definition = manifest.get('definition') if entry['kind'] == 'tool' else manifest
+            if not isinstance(definition, dict) or definition.get('id') != entry['id']:
+                raise ValueError('Unexpected example ID')
+            if entry['kind'] == 'tool':
+                from .tools import validate_tool_manifest
+                validate_tool_manifest(manifest)
+            else:
+                validate_manifest(manifest, community=True)
         except (OSError, ValueError):
             raise HTTPException(503, 'Bundled example is unavailable.') from None
-        return attachment(body, 'garden.json', 'application/json')
+        return attachment(body, filename, 'application/json')
 
     @router.post('/github')
     def github(url: str, kind: str, digest: str = ''):
-        if (kind not in {'index', 'tracker', 'source'} or
+        if (kind not in {'index', 'tracker', 'tool', 'source'} or
                 (kind == 'index' and digest) or (kind != 'index' and not SHA.fullmatch(digest))):
             raise HTTPException(422, 'Invalid community file type or SHA-256.')
         try:
@@ -366,6 +388,9 @@ def extension_router(assets, static, state):
                 raise ValueError('Downloaded file failed its SHA-256 check.')
             if kind == 'tracker':
                 validate_manifest(decode_object(body), community=True)
+            if kind == 'tool':
+                from .tools import validate_tool_manifest
+                validate_tool_manifest(decode_object(body))
             if kind == 'index':
                 decode_object(body)
         except ValueError as exc:
@@ -418,7 +443,7 @@ def main(argv=None):
         if command == 'activate':
             sub.add_argument('sha256')
     args = parser.parse_args(argv)
-    local = LocalExtensions(args.state_dir.expanduser().resolve())
+    local = LocalExtensions(args.state_dir)
     try:
         if args.command == 'preview':
             files = unpack(pack_directory(args.source))

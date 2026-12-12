@@ -4,6 +4,10 @@
 !LICENSE
 !myplace/
 !myplace/**
+!skills/
+!skills/**
+!examples/
+!examples/**
 !packages/
 !packages/**
 !plugins/

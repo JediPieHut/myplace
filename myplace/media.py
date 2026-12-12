@@ -7,15 +7,14 @@ from http.cookies import CookieError, SimpleCookie
 from ipaddress import ip_address
 import json
 import os
-from pathlib import Path
 import re
-import stat
 from typing import Literal
 from urllib.parse import SplitResult, quote, quote_plus, urlencode, urlsplit
 from xml.etree import ElementTree
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 
+from ._local_files import open_regular
 from .registry import disk_catalog
 from .store import installed
 
@@ -59,12 +58,11 @@ def _setting(env, name, key):
     if location:
         if value:
             raise ValueError('Specify either the variable or its file')
-        fd = os.open(Path(location).expanduser(), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with os.fdopen(fd, 'rb') as handle:
-            mode = os.fstat(handle.fileno()).st_mode
-            if not stat.S_ISREG(mode) or mode & 0o077:
-                raise ValueError('Expected a private regular file')
-            value = handle.read(_CONFIG_LIMIT + 1).decode('utf-8').rstrip('\r\n')
+        with open_regular(location, private=True) as handle:
+            raw = handle.read(_CONFIG_LIMIT + 1)
+        if len(raw) > _CONFIG_LIMIT:
+            raise ValueError('Invalid setting')
+        value = raw.decode('utf-8').rstrip('\r\n')
     if len(value) > _CONFIG_LIMIT or any(not c.isprintable() for c in value):
         raise ValueError('Invalid setting')
     return value

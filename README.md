@@ -19,7 +19,7 @@ You need Git and Python 3.11 or later with pip and venv. If you downloaded a rel
 ### macOS and Linux
 
 ```sh
-git clone https://github.com/brookewhatnall/myplace.git
+git clone https://github.com/JediPieHut/myplace.git
 cd myplace
 python3 -m venv .venv
 .venv/bin/python -m pip install .
@@ -29,7 +29,7 @@ python3 -m venv .venv
 ### Windows (PowerShell)
 
 ```powershell
-git clone https://github.com/brookewhatnall/myplace.git
+git clone https://github.com/JediPieHut/myplace.git
 cd myplace
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
@@ -82,6 +82,6 @@ Follow the [tool guide](docs/tools.md) to give Hermes a place to publish results
 
 ## Help and contributions
 
-[Report a bug](https://github.com/brookewhatnall/myplace/issues/new) using fictional data. Please don't post your database, personal links or credentials. Read [how to contribute](CONTRIBUTING.md) before submitting a tab.
+[Report a bug](https://github.com/JediPieHut/myplace/issues/new) using fictional data. Please don't post your database, personal links or credentials. Read [how to contribute](CONTRIBUTING.md) before submitting a tab.
 
 Self-hosting is free under the [MIT licence](LICENSE).
